@@ -1,0 +1,52 @@
+:root {
+  /* Core Abyssal HSL Palette */
+  --bg-abyss: hsl(214, 72%, 5%);
+  --bg-abyss-deep: hsl(216, 78%, 3%);
+  --bg-glass: hsla(214, 62%, 8%, 0.72);
+  --bg-glass-strong: hsla(214, 66%, 7%, 0.88);
+  --bg-glass-subtle: hsla(214, 56%, 11%, 0.56);
+
+  /* Curated Accents */
+  --accent-cyan: hsl(188, 78%, 62%);
+  --accent-cyan-muted: hsla(188, 78%, 62%, 0.22);
+  --accent-gold: hsl(38, 76%, 62%);
+  --accent-gold-muted: hsla(38, 76%, 62%, 0.22);
+  --accent-emerald: hsl(166, 62%, 54%);
+  --accent-danger: hsl(10, 74%, 60%);
+
+  /* Text Hierarchy */
+  --text-primary: hsl(196, 36%, 94%);
+  --text-secondary: hsl(198, 22%, 74%);
+  --text-muted: hsl(204, 16%, 54%);
+
+  /* Hairline Borders */
+  --border-hairline: 1px solid hsla(195, 40%, 80%, 0.14);
+  --border-focus: 1px solid hsla(188, 78%, 62%, 0.36);
+  --border-gold: 1px solid hsla(38, 76%, 62%, 0.36);
+
+  /* Typography */
+  --font-display: 'Cinzel', 'Noto Serif TC', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii & Spacing */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --blur-glass: blur(18px);
+
+  /* Z-index Hierarchy */
+  --z-canvas: 1;
+  --z-hud: 20;
+  --z-touch: 25;
+  --z-photo: 30;
+  --z-modal: 50;
+  --z-title: 70;
+  --z-fallback: 80;
+  --z-toast: 90;
+  --z-recovery: 100;
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
