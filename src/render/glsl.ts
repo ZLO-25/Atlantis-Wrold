@@ -30,6 +30,11 @@ uniform float uDark;         // 0 day .. 1 abyssal night
 
 #define PI 3.14159265
 #define SURF 90.0
+#ifdef VS
+#define FRAG vec2(0.0)
+#else
+#define FRAG gl_FragCoord.xy
+#endif
 
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 float h11(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -43,19 +48,20 @@ float vnoise(vec3 p) {
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
 /* ---- water ---------------------------------------------------------- */
-const vec3 SIGMA = vec3(0.0400, 0.0150, 0.0098);   // extinction along the view ray, 1/m
-const vec3 KD = vec3(0.0165, 0.0062, 0.0040);      // loss of daylight with depth, 1/m
+const vec3 SIGMA = vec3(0.0340, 0.0142, 0.0100);   // extinction along the view ray, 1/m
+const vec3 KD = vec3(0.0098, 0.0052, 0.0042);      // loss of daylight with depth, 1/m
 
 vec3 daylight(float y) { return exp(-KD * max(0.0, SURF - y)); }
 
 /** Radiance scattered into a ray that never hits anything. */
 vec3 waterCol(vec3 d, float y) {
   float yy = clamp(y + d.y * 42.0, -110.0, SURF);
-  vec3 e = vec3(0.030, 0.235, 0.355) * daylight(yy) * (0.32 + 0.95 * pow(sat(d.y * 0.5 + 0.5), 1.7));
+  float up = sat(d.y * 0.5 + 0.5);
+  vec3 e = mix(vec3(0.006, 0.074, 0.235), vec3(0.062, 0.440, 0.520), pow(up, 2.1)) * daylight(yy);
   float m = max(dot(d, uSun), 0.0);
   e += uSunCol * daylight(yy) * vec3(0.055, 0.13, 0.15) * (0.30 * pow(m, 5.0) + 0.75 * pow(m, 26.0));
   float deep = smoothstep(-6.0, -72.0, y);
-  return mix(e, e * vec3(0.55, 0.30, 0.42) + vec3(0.0010, 0.0016, 0.0052), deep);
+  return mix(e, e * vec3(0.16, 0.10, 0.22) + vec3(0.0010, 0.0018, 0.0070), deep);
 }
 vec3 fog(vec3 c, vec3 p) {
   vec3 r = p - uCam;
@@ -69,7 +75,7 @@ float sunShadow(vec3 p, vec3 n) {
   vec4 q = uShadowM * vec4(p + n * 0.22, 1.0);
   vec3 s = q.xyz * 0.5 + 0.5;
   if (s.x < 0.002 || s.x > 0.998 || s.y < 0.002 || s.y > 0.998 || s.z > 1.0) return 1.0;
-  float a = ign(gl_FragCoord.xy) * 6.2832, r = 0.0;
+  float a = ign(FRAG) * 6.2832, r = 0.0;
   for (int i = 0; i < SHADOW_TAPS; i++) {
     float t = (float(i) + 0.5) / float(SHADOW_TAPS);
     float b = a + float(i) * 2.39996;
@@ -83,7 +89,7 @@ vec3 caustics(vec3 p) {
   float k2 = mod(k + 1.0, 32.0);
   vec2 uv = causUv(p);
   #if HQ == 2
-    vec2 e = uSun.xz * 0.010;
+    vec2 e = uSun.xz * 0.0035;
     vec3 a = vec3(texture(uCaustics, vec3(uv - e, k)).r, texture(uCaustics, vec3(uv, k)).r, texture(uCaustics, vec3(uv + e, k)).r);
     vec3 b = vec3(texture(uCaustics, vec3(uv - e, k2)).r, texture(uCaustics, vec3(uv, k2)).r, texture(uCaustics, vec3(uv + e, k2)).r);
     vec3 c = mix(a, b, w);
@@ -137,7 +143,7 @@ vec3 shade(Surf s) {
   vec3 c = dif * sun * nw + spec(s.n, v, uSun, f0, s.rough) * sun * 2.2;
   // skylight from the surface, bounce from the sand
   float up = s.n.y * 0.5 + 0.5;
-  vec3 amb = day * night * mix(vec3(0.055, 0.115, 0.125), vec3(0.20, 0.50, 0.62), up * up) + vec3(0.0035, 0.0065, 0.013);
+  vec3 amb = day * night * mix(vec3(0.13, 0.22, 0.23), vec3(0.42, 0.80, 0.92), up * up) + vec3(0.0035, 0.0065, 0.013);
   vec3 r = reflect(-v, s.n);
   float fres = pow(1.0 - max(dot(s.n, v), 0.0), 5.0);
   vec3 F = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * fres;
@@ -165,7 +171,7 @@ vec3 shade(Surf s) {
   // helmet lamp: short light path, so it brings the reds back
   if (uLamp.w > 0.0) {
     vec3 toP = -v;
-    float cone = smoothstep(0.80, 0.965, dot(toP, uFwd));
+    float cone = pow(smoothstep(0.76, 0.99, dot(toP, uFwd)), 1.6);
     vec3 e = uLamp.rgb * cone * exp(-SIGMA * dist) / (1.0 + dist * dist * 0.011);
     c += e * (dif * sat(dot(s.n, v) * 0.9 + 0.1 + s.wrap * 0.3) * (0.3 + 0.7 * s.ao) + spec(s.n, v, v, f0, max(s.rough, 0.22)) * 0.6);
   }

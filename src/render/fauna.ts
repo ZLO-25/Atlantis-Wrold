@@ -24,6 +24,9 @@ export interface SchoolDef {
 const SPECIES = ['fish_tang', 'fish_angel', 'fish_butterfly', 'fish_anthias', 'fish_jack', 'fish_sardine', 'fish_lantern', 'fish_grouper'];
 const LENGTH: Record<string, number> = { fish_tang: 0.3, fish_angel: 0.34, fish_butterfly: 0.2, fish_anthias: 0.13, fish_jack: 0.55, fish_sardine: 0.2, fish_lantern: 0.12, fish_grouper: 1.1 };
 
+/** Shown larger than life, or the city's scale would swallow them. */
+const SIZE: Record<string, number> = { fish_tang: 1.9, fish_angel: 1.8, fish_butterfly: 2, fish_anthias: 2.2, fish_jack: 1.7, fish_sardine: 2.1, fish_lantern: 2.6, fish_grouper: 1.4 };
+
 interface FishSet {
   sp: number;
   scale: Float32Array;
@@ -75,7 +78,7 @@ export class FishSchools {
           set.slot[k * 3] = Math.cos(u) * r;
           set.slot[k * 3 + 1] = Math.sin(u) * Math.sin(a) * r;
           set.slot[k * 3 + 2] = Math.sin(u) * Math.cos(a) * r;
-          set.scale[k] = 0.75 + 0.55 * rnd(q + 3);
+          set.scale[k] = (SIZE[name] ?? 1) * (0.8 + 0.5 * rnd(q + 3));
           set.phase[k] = rnd(q + 4) * 6.28;
           set.school[k] = i;
           this.target(set, k, 0);
@@ -215,9 +218,9 @@ export class FishSchools {
   cull(cam: THREE.Vector3, planes: ReadonlyArray<THREE.Plane>, keep: number): void {
     this.drawn = 0;
     for (const set of this.sets) {
-      const len = LENGTH[SPECIES[set.sp]];
+      const len = LENGTH[SPECIES[set.sp]] * SIZE[SPECIES[set.sp]];
       for (const l of set.lod) l.n = 0;
-      const far = Math.min(95, 26 + len * 220);
+      const far = Math.min(110, 30 + len * 150);
       const n = Math.ceil(set.n * keep);
       outer: for (let j = 0; j < n; j++) {
         const k = keep < 1 ? Math.floor(j / keep) : j;
@@ -228,7 +231,7 @@ export class FishSchools {
         const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
         if (d > far) continue;
         for (const p of planes) if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < -len * 1.5) continue outer;
-        const rel = d / (len * set.scale[k]);
+        const rel = d / (LENGTH[SPECIES[set.sp]] * set.scale[k]);
         const l = set.lod[rel < 22 ? 0 : rel < 80 ? 1 : 2];
         const t = l.n++ * 12;
         const e = l.data;

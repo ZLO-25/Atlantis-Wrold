@@ -22,6 +22,7 @@ out vec4 vC;
 out vec2 vUv;
 flat out vec4 vI;
 flat out mat3 vR;
+invariant gl_Position;
 in vec2 uv;
 in vec3 position, normal;
 void main() {
@@ -39,6 +40,18 @@ void main() {
   vUv = uv;
   vI = iD;
   gl_Position = uVP * vec4(vP, 1.0);
+}`;
+
+/** Depth first: hidden stone never reaches the expensive shader. Must repeat SOLID_VS's arithmetic exactly. */
+const PRE_VS = /* glsl */ `
+${COMMON}
+${INST}
+uniform mat4 uVP;
+invariant gl_Position;
+in vec3 position;
+void main() {
+  vec3 p = instPos(position);
+  gl_Position = uVP * vec4(p, 1.0);
 }`;
 
 const SOLID_FS = /* glsl */ `
@@ -132,17 +145,17 @@ void main() {
   // light held inside the stone
   float pulse = 0.72 + 0.28 * sin(uTime * 0.9 - length(vP.xz) * 0.12 + vI.x * 6.0);
   vec3 hc = hue(vI.y);
-  emi += hc * glyph * (0.9 + 2.6 * uAwake) * pulse * (0.35 + vI.w) * (1.0 - sed);
+  emi += hc * glyph * (1.7 + 2.6 * uAwake) * pulse * (0.35 + vI.w) * (1.0 - sed);
   #ifdef CRYSTAL
     float g = vC.b;
     if (g > 0.05) {
       vec3 V = normalize(uCam - vP);
       float f = pow(1.0 - abs(dot(wn, V)), 2.2);
       vec3 q = vO * 1.4 + refract(-V, wn, 0.72) * 1.8;
-      float veins = smoothstep(0.50, 0.95, vnoise(q * 2.1) * 0.6 + vnoise(q * 5.7) * 0.5);
+      float veins = smoothstep(0.30, 0.95, vnoise(q * vec3(0.9, 0.35, 0.9)) * 0.7 + vnoise(q * vec3(2.3, 0.8, 2.3)) * 0.4);
       float core = sat(1.15 - 1.35 * abs(dot(wn, V)) * 0.55);
-      vec3 body = hc * (0.10 + 0.55 * veins + 0.9 * f) + vec3(0.6, 0.8, 1.0) * f * 0.25;
-      alb = mix(alb, hc * 0.10, g);
+      vec3 body = hc * (0.22 + 0.95 * veins + 1.1 * f) + vec3(0.6, 0.8, 1.0) * f * 0.22;
+      alb = mix(alb, hc * 0.05, g);
       N = normalize(mix(N, wn, g));
       rough = mix(rough, 0.10, g);
       ao = mix(ao, 1.0, g * 0.7);
@@ -483,7 +496,7 @@ export class MaterialKit {
     for (const k of Object.keys(this.shared)) uniforms[k] = this.shared[k];
     const m = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
-      vertexShader: vs,
+      vertexShader: `#define VS\n${vs}`,
       fragmentShader: fs,
       uniforms,
       defines: { ...this.quality(), ...o.defines },
@@ -501,6 +514,12 @@ export class MaterialKit {
       Object.assign(m.defines, this.quality());
       m.needsUpdate = true;
     }
+  }
+
+  prepass(): THREE.RawShaderMaterial {
+    const m = this.make(PRE_VS, DEPTH_FS);
+    m.colorWrite = false;
+    return m;
   }
 
   solid(layer: number, tile: number, tint: [number, number, number], cover: [number, number, number, number], defines: Record<string, string | number> = {}): THREE.RawShaderMaterial {

@@ -57,14 +57,14 @@ void main() {
     float c = textureLod(uCaustics, vec3(uv, floor(fract(uTime / 9.0) * 32.0)), 2.2).r;
     c = c * c * 6.0;
     vec3 e = uSunCol * daylight(x.y) * max(0.0, lit * c - 0.42) * ph * 0.0105 * (1.0 - uDark);
-    e += glowVol(x) * 0.0085;
+    e += glowVol(x) * (x.y < -20.0 ? 0.0036 : 0.0085);
     float cone = smoothstep(0.86, 0.985, dot(d, uFwd));
     e += uLamp.rgb * uLamp.w * cone * 0.0011 / (1.0 + t * t * 0.02);
     if (uSonar.w > 0.0) { float w = distance(x, uSonar.xyz) - uSonar.w; e += vec3(0.05, 0.5, 0.65) * exp(-w * w * 0.12) * 0.020 * exp(-uSonar.w * 0.014); }
     for (int j = 0; j < 4; j++) {
       vec4 l = uPL[j * 2];
       float d2 = dot(l.xyz - x, l.xyz - x);
-      e += uPL[j * 2 + 1].rgb * 0.0035 / (1.0 + d2 * 0.22) * step(d2, l.w * l.w);
+      e += uPL[j * 2 + 1].rgb * 0.0052 / (1.0 + d2 * 0.16) * step(d2, l.w * l.w);
     }
     sum += e * exp(-SIGMA * t) * dt;
   }
@@ -164,7 +164,7 @@ void main() {
   vec3 hdr = vec3(textureLod(uHdr, uv + ca, 0.0).r, textureLod(uHdr, uv, 0.0).g, textureLod(uHdr, uv - ca, 0.0).b);
   vec4 v = volume(uv, z);
   vec3 col = hdr * v.a + v.rgb;
-  col += textureLod(uBloom, uv, 0.0).rgb * 0.085;
+  col += textureLod(uBloom, uv, 0.0).rgb * 0.12;
   col *= uExpo * (1.0 - r2 * 0.75);
   col = aces(col);
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));

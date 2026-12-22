@@ -1126,3 +1126,316 @@ body {
   color: var(--text-secondary);
   font-size: 13px;
 }
+
+/* Expedition layer */
+.game-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.goal-card {
+  position: fixed;
+  top: 16px;
+  left: 18px;
+  width: min(310px, calc(50vw - 240px));
+  min-width: 250px;
+  padding: 12px 14px;
+}
+
+.goal-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  line-height: 1.4;
+}
+
+.goal-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.goal-steps {
+  margin-top: 6px;
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  color: var(--accent-cyan);
+}
+
+.goal-steps:empty {
+  display: none;
+}
+
+.goal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: var(--border-hairline);
+}
+
+.goal-counts {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.goal-switch {
+  appearance: none;
+  pointer-events: auto;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--accent-cyan);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.air-gauge {
+  position: fixed;
+  left: 18px;
+  bottom: 16px;
+  width: 190px;
+  padding: 9px 12px 11px;
+}
+
+.air-label {
+  font-size: 12px;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.air-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: hsla(205, 45%, 24%, 0.6);
+  overflow: hidden;
+}
+
+.air-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-cyan);
+}
+
+.air-gauge.is-low .air-fill {
+  background: var(--accent-danger);
+}
+
+.air-gauge.is-low .air-label {
+  color: hsl(10, 86%, 78%);
+}
+
+.way-mark {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+
+.way-gem {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  transform: rotate(45deg);
+  border: 2px solid var(--accent-gold);
+  background: hsla(38, 76%, 62%, 0.25);
+}
+
+.way-dist {
+  position: absolute;
+  top: 13px;
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-primary);
+  text-shadow: 0 1px 4px hsla(214, 80%, 4%, 0.9);
+}
+
+.way-mark.is-edge {
+  opacity: 0.75;
+}
+
+.way-mark.is-vent .way-gem {
+  border-radius: 50%;
+  border-color: hsl(196, 95%, 74%);
+  background: hsla(196, 95%, 74%, 0.3);
+}
+
+.way-mark.is-relic .way-gem {
+  width: 8px;
+  height: 8px;
+  left: -4px;
+  top: -4px;
+  border-width: 1px;
+  border-color: hsl(166, 70%, 70%);
+  background: hsla(166, 70%, 70%, 0.35);
+}
+
+.way-mark.is-relic .way-dist {
+  top: 8px;
+  font-size: 10px;
+  color: hsl(166, 50%, 82%);
+}
+
+.scan-ring {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.scan-ring.is-on {
+  opacity: 1;
+}
+
+.scan-ring circle {
+  fill: none;
+  stroke: hsla(188, 40%, 80%, 0.2);
+  stroke-width: 3;
+}
+
+.scan-ring .fill {
+  stroke: var(--accent-cyan);
+  stroke-dasharray: 163.4;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+.scan-name {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 44px);
+  transform: translateX(-50%);
+  font-size: 13px;
+  color: var(--text-primary);
+  text-shadow: 0 1px 5px hsla(214, 80%, 4%, 0.95);
+  opacity: 0;
+  transition: opacity 160ms;
+  white-space: nowrap;
+}
+
+.scan-name.is-on {
+  opacity: 1;
+}
+
+.race-timer {
+  position: fixed;
+  left: 50%;
+  top: 96px;
+  transform: translateX(-50%);
+  font-size: 40px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  text-shadow: 0 2px 10px hsla(214, 80%, 4%, 0.8);
+  opacity: 0;
+}
+
+.race-timer.is-on {
+  opacity: 1;
+}
+
+.controls-card {
+  position: fixed;
+  left: 18px;
+  bottom: 84px;
+  padding: 12px 14px;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-out);
+}
+
+.controls-card.is-on {
+  opacity: 1;
+}
+
+.controls-title {
+  font-size: 12px;
+  color: var(--accent-gold);
+  margin-bottom: 8px;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+
+.controls-key {
+  color: var(--text-primary);
+  font-size: 11px;
+}
+
+.controls-what {
+  color: var(--text-secondary);
+}
+
+.title-mode-note {
+  margin: -8px 0 20px;
+  max-width: 58ch;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 860px) {
+  .goal-card {
+    top: 78px;
+    left: 10px;
+    width: min(250px, 60vw);
+    min-width: 0;
+    padding: 9px 11px;
+  }
+
+  .goal-hint,
+  .controls-card {
+    display: none;
+  }
+
+  .air-gauge {
+    left: auto;
+    right: 10px;
+    top: 78px;
+    bottom: auto;
+    width: 116px;
+    padding: 7px 9px 9px;
+  }
+
+  .race-timer {
+    top: 132px;
+    font-size: 30px;
+  }
+}
+
+@media (max-height: 460px) {
+  .goal-hint {
+    display: none;
+  }
+}
+
+.bench-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: var(--z-toast);
+  margin: 0;
+  padding: 20px 24px;
+  font-size: 14px;
+  line-height: 1.8;
+  user-select: text;
+}

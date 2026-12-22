@@ -41,6 +41,7 @@ export function writeMatrix(m: THREE.Matrix4, out: Float32Array, o: number): voi
 
 interface Level {
   mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>;
+  pre?: THREE.Mesh;
   buf: THREE.InstancedInterleavedBuffer;
   data: Float32Array;
   n: number;
@@ -52,6 +53,8 @@ export interface BatchOptions {
   shadow?: boolean;
   /** Screen-size bias, above 1 keeps detail longer. */
   detail?: number;
+  /** Depth-only material drawn first. */
+  prepass?: THREE.Material;
 }
 
 export class Batch {
@@ -82,7 +85,15 @@ export class Batch {
       mesh.matrixAutoUpdate = false;
       mesh.name = lods.name;
       scene.add(mesh);
-      this.levels.push({ mesh, buf, data, n: 0 });
+      let pre: THREE.Mesh | undefined;
+      if (opt.prepass) {
+        pre = new THREE.Mesh(ig, opt.prepass);
+        pre.frustumCulled = false;
+        pre.matrixAutoUpdate = false;
+        pre.renderOrder = -50;
+        scene.add(pre);
+      }
+      this.levels.push({ mesh, pre, buf, data, n: 0 });
     }
   }
 
@@ -141,6 +152,7 @@ export class Batch {
       const g = l.mesh.geometry;
       g.instanceCount = l.n;
       l.mesh.visible = l.n > 0;
+      if (l.pre) l.pre.visible = l.n > 0;
       if (l.n > 0) {
         l.buf.clearUpdateRanges();
         l.buf.addUpdateRange(0, l.n * STRIDE);

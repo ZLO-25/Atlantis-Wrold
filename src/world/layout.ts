@@ -110,17 +110,24 @@ export function buildLayout(): Layout {
   const taken: [number, number, number][] = [[0, 0, 50], [POS[0], POS[1], 19], [AMPH[0], AMPH[1], 37], [SHIP[0], SHIP[1], 23]];
   for (const c of CONDUITS) taken.push([c.x, c.z, 6]);
   for (const s of STELAE) taken.push([s.x, s.z, 4]);
+  // nothing may stand in the light that runs from mirror to mirror
+  const spots: [number, number][] = [[28, -78], [70, -70], [97, -92], [97, -128]];
+  spots.forEach(([x, z], i) => {
+    const [nx, nz] = i < 3 ? spots[i + 1] : [CONDUITS[0].x, CONDUITS[0].z];
+    for (let t = 0; t < 1; t += 0.2) taken.push([x + (nx - x) * t, z + (nz - z) * t, 3]);
+  });
   const free = (x: number, z: number, r: number): boolean => taken.every((t) => Math.hypot(t[0] - x, t[1] - z) > t[2] + r);
   const claim = (x: number, z: number, r: number): void => void taken.push([x, z, r]);
 
   /* ------------------------------------------------------------ hub */
-  for (const a of ['rotunda_base', 'rotunda_cols', 'rotunda_ring', 'rotunda_dome']) add(a, 0, 0, 0, 0, 1, { grow: 0.35, hue: 0.80 });
+  // columns and ring turn half a bay, so the avenues look straight at the core
+  for (const a of ['rotunda_base', 'rotunda_cols', 'rotunda_ring', 'rotunda_dome']) add(a, 0, 0, 0, a === 'rotunda_cols' || a === 'rotunda_ring' ? PI / 16 : 0, 1, { grow: 0.35, hue: 0.80 });
   cyl(0, -1, 0.5, 0, 48);
   for (let k = 0; k < 4; k++) cyl(0, 0, 1.75 + 1.38 * k, 0, 27.4 - 2.32 * k);
   cyl(0, 5.6, 10.2, 0, 5.2);
   sph(0, 14.2, 0, 5.3);
   for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * TAU;
+    const a = ((k + 0.5) / 16) * TAU;
     cyl(Math.cos(a) * 17, 5.6, 22, Math.sin(a) * 17, 1.55);
     const b = a + PI / 16;
     colliders.push({ kind: 'box', cx: Math.cos(b) * 17, cy: 23.6, cz: Math.sin(b) * 17, hx: 3.5, hy: 1.6, hz: 1.5, yaw: tang(b) });
@@ -367,7 +374,7 @@ export function buildLayout(): Layout {
     const a = ((k + 0.5) / 64) * TAU;
     const x = Math.cos(a) * 160;
     const z = Math.sin(a) * 160;
-    if (Math.min(Math.abs(x), Math.abs(z)) < 17) continue;
+    if (Math.min(Math.abs(x), Math.abs(z)) < 17 || spots.some((m) => Math.hypot(m[0] - x, m[1] - z) < 14)) continue;
     const q = rr(k, 51);
     const kind = q < 0.44 ? 'wall_c' : q < 0.72 ? 'wall_b' : q < 0.90 ? 'wall_a' : '';
     const y = foot(x, z, tang(a), 7.8, 1.4)[0] - 0.4;
@@ -420,7 +427,7 @@ export function buildLayout(): Layout {
     light(x, y + 7 * s, z, hue, power * s, 26 + 13 * s);
     claim(x, z, 6 * s);
   };
-  for (const [x, z, s, h] of [[104, -36, 1.7, 0.78], [-104, 40, 1.5, 0.66], [-38, -112, 1.6, 0.8], [30, 146, 1.2, 0.8], [134, 60, 1.9, 0.86], [-142, -34, 1.6, 0.74], [-26, 128, 1.3, 0.5], [122, -96, 1.5, 0.6], [-122, -100, 1.9, 0.8], [96, 30, 1.0, 0.8], [-98, 88, 1.1, 0.72], [18, -146, 1.35, 0.7]] as const) spire(x, z, s, h, 1.15);
+  for (const [x, z, s, h] of [[104, -36, 1.7, 0.44], [-104, 40, 1.5, 0.36], [-38, -112, 1.6, 0.45], [30, 146, 1.2, 0.40], [134, 60, 1.9, 0.30], [-142, -34, 1.6, 0.46], [-26, 128, 1.3, 0.34], [122, -96, 1.5, 0.72], [-122, -100, 1.9, 0.42], [96, 30, 1.0, 0.47], [-98, 88, 1.1, 0.74], [18, -146, 1.35, 0.32]] as const) spire(x, z, s, h, 1.15);
   for (let i = 0, n = 0; i < 400 && n < 46; i++) {
     const a = rr(i, 101) * TAU;
     const r = 58 + 128 * Math.sqrt(rr(i, 102));
@@ -428,7 +435,7 @@ export function buildLayout(): Layout {
     const z = Math.sin(a) * r;
     if (onAvenue(x, z, 8) || !free(x, z, 2)) continue;
     const s = 0.9 + 1.5 * rr(i, 103) ** 2;
-    const hue = [0.80, 0.72, 0.5, 0.80, 0.88, 0.36, 0.76][i % 7];
+    const hue = [0.44, 0.74, 0.32, 0.46, 0.0, 0.38, 0.80][i % 7];
     const y = terrainHeight(x, z);
     add(i % 3 ? 'crystal_a' : 'crystal_b', x, y, z, rr(i, 104) * 6, s, { hue, glow: 1.15, grow: 0.5 });
     light(x, y + 1.6 * s, z, hue, 0.75 * s, 18);
@@ -440,10 +447,10 @@ export function buildLayout(): Layout {
   for (const [x, y, z, s, b] of [[-54, 47, -30, 1.25, 0], [44, 55, 62, 1.05, 1], [-96, 52, 72, 1.7, 0], [124, 50, 8, 1.5, 0], [-30, 62, 118, 1.35, 1], [10, 60, -150, 1.8, 0], [-150, 44, -76, 1.5, 0], [150, 58, 128, 2.0, 0], [92, 63, -156, 1.4, 1], [-118, 58, -4, 1.1, 1]] as const) {
     const k = b ? 'isle_b' : 'isle_a';
     const R = b ? 5.2 : 7.8;
-    add(k, x, y, z, x, s, { hue: 0.80, glow: 1.1, grow: 0.75 });
+    add(k, x, y, z, x, s, { hue: 0.44, glow: 1.1, grow: 0.75 });
     cyl(x, y - 4.5 * s, y + 0.6 * s, z, R * 0.86 * s);
-    light(x, y - 8 * s, z, 0.80, 1.0 * s, 32);
-    add('crystal_b', x + 2 * s, y + 0.4 * s, z - 1.4 * s, x, 1.5 * s, { hue: 0.8, glow: 1.2 });
+    light(x, y - 8 * s, z, 0.44, 1.0 * s, 32);
+    add('crystal_b', x + 2 * s, y + 0.4 * s, z - 1.4 * s, x, 1.5 * s, { hue: 0.42, glow: 1.2 });
     if (!b) {
       add('column_b', x - 2.4 * s, y + 0.3 * s, z + 1.8 * s, z, 0.62 * s, { grow: 0.8 });
       add('column_s', x + 1.2 * s, y + 0.3 * s, z + 3.2 * s, z, 0.62 * s, { grow: 0.8 });
@@ -633,7 +640,6 @@ export function buildLayout(): Layout {
 
   /* ------------------------------------------------------------ trials */
   const con = conduits[0];
-  const spots: [number, number][] = [[28, -78], [70, -70], [97, -92], [97, -128]];
   const mirrors = spots.map(([x, z], i) => {
     const y = terrainHeight(x, z) - 0.1;
     add('mirror_base', x, y, z, 0, 1, { hue: 0.8, grow: 0.3 });
@@ -667,7 +673,7 @@ export function buildLayout(): Layout {
   const K: RelicKind[] = ['amphora', 'mask', 'medallion'];
   const R: [number, number, number][] = [ // x, height above ground (or absolute when > 30), z
     [0, 7.4, -11], [0, 1.6, 44], [-33, 1.4, 33], [30, 1.4, -33], [54, 14.6, 8], [-26, 2.2, 63.0], [63, 3.0, 26], [-63, 3.0, -26], [26, 3.0, -63], [85, 3.4, 85],
-    [-85, -1.0, 6], [60, -1.0, -60], [57, 10.6, -91], [88, 11.4, -70], [44, 3.2, -118], [57, 1.4, 100], [57, 10.2, 131], [36, 4.0, 118], [-113, 3.0, 113], [-128, 2.0, 105],
+    [-85, 1.2, 6], [64.5, 1.2, -55.5], [57, 10.6, -91], [88, 11.4, -70], [44, 3.2, -118], [57, 1.4, 100], [57, 10.2, 131], [36, 4.0, 118], [-113, 3.0, 113], [-128, 2.0, 105],
     [-104, 9.5, 132], [-84, 1.4, -62], [-104, 1.4, -44], [-70, 1.6, -76], [-52, 9, -186], [-54, 50, -30], [124, 52.4, 8], [-66, 1.8, -252], [-100, 3.4, -230], [-88, 1.6, -262],
   ];
   const relics = R.map(([x, h, z], id) => ({ id, kind: K[id % 3], x, y: h > 30 ? h : terrainHeight(x, z) + h, z }));

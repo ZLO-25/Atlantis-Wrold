@@ -169,11 +169,13 @@ void main() {
   vec3 below = waterCol(reflect(d, n), SURF - 6.0) * 0.8;
   vec3 c = below;
   if (dot(t, t) > 0.0) {                    // inside Snell's window: sky and sun
-    float f = pow(1.0 - sat(dot(d, -n)), 5.0);
+    float ci = sat(dot(d, -n)), ct = sat(dot(t, -n));
+    float rs = (1.333 * ci - ct) / (1.333 * ci + ct), rp = (1.333 * ct - ci) / (1.333 * ct + ci);
+    float f = 0.5 * (rs * rs + rp * rp);
     vec3 sky = mix(vec3(0.55, 0.85, 1.0), vec3(0.12, 0.42, 0.85), sat(t.y)) * 1.7;
     float s = max(dot(t, normalize(uSun * vec3(1.45, 1.0, 1.45))), 0.0);
     sky += vec3(1.0, 0.92, 0.75) * (pow(s, 1400.0) * 90.0 + pow(s, 90.0) * 3.2 + pow(s, 9.0) * 0.55);
-    c = mix(sky * (1.0 - uDark * 0.9), below, 0.03 + 0.97 * f);
+    c = mix(sky * (1.0 - uDark * 0.9), below, f);
   }
   oCol = vec4(fog(c, vP), 1.0);
 }`;
@@ -371,7 +373,7 @@ void main() {
   }
   float beat = 0.85 + 0.15 * sin(uTime * (0.8 + 1.6 * uAwake));
   vec3 rim = mix(vec3(1.0, 0.55, 0.20), vec3(0.40, 0.95, 1.0), uAwake * 0.8) * pow(1.0 - nv, 2.6);
-  vec3 col = (vec3(0.16, 0.05, 0.012) * (0.4 + nv) + c * (0.75 + 1.9 * uAwake) + rim * 1.1) * beat * (1.0 + 1.2 * uAwake);
+  vec3 col = (vec3(0.42, 0.12, 0.025) * (0.4 + nv) + c * (1.5 + 1.6 * uAwake) + rim * 1.8) * beat * (1.0 + 1.0 * uAwake);
   col += waterCol(reflect(-V, n), vP.y) * pow(1.0 - nv, 4.0);
   oCol = vec4(fog(col, vP), 1.0);
 }`;
