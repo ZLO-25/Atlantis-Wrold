@@ -43,7 +43,8 @@ void main() {
   float steep = smoothstep(0.86, 0.62, gn.y);
   // old streets showing through the sand
   float town = smoothstep(180.0, 168.0, r) * smoothstep(46.0, 52.0, r);
-  float street = max(smoothstep(9.5, 6.5, min(abs(vP.x), abs(vP.z))), max(smoothstep(7.0, 4.0, abs(r - 61.0)), smoothstep(6.0, 3.5, abs(r - 104.0))));
+  float fray = (n2 - 0.5) * 7.0 + (n3 - 0.5) * 2.5;            // sand has eaten into the kerbs
+  float street = max(smoothstep(10.5, 6.0, min(abs(vP.x), abs(vP.z)) + fray), max(smoothstep(7.5, 3.5, abs(r - 61.0) + fray), smoothstep(6.5, 3.0, abs(r - 104.0) + fray)));
   float pv = smoothstep(0.42, 0.60, patchy * 0.75 + street * 0.30) * town * (1.0 - steep) * smoothstep(-2.5, -0.8, vP.y + 1.0);
   if (pv > 0.01) {
     Tex p = planar(vP.xz / 7.2, 10.0);
@@ -86,9 +87,10 @@ void main() {
     float d = abs(dot(q, vec2(${-VEIN.dz}, ${VEIN.dx})) + (vnoise(vec3(u * 0.13, 1.0, 0.0)) - 0.5) * 6.0 + (vnoise(vec3(vP.xz * 0.6, 2.0)) - 0.5) * 2.0);
     float fork = abs(dot(q - vec2(4.0, 2.0), vec2(-0.86, 0.51)) + (vnoise(vec3(vP.xz * 0.28, 8.0)) - 0.5) * 6.0);
     d = min(d, fork + 0.35 + 0.035 * abs(u));
-    float hot = sat((w - d) / (0.85 * w + 0.01)), skin = smoothstep(0.35, 0.65, vnoise(vec3(vP.xz * 1.9, uTime * 0.10)));
-    emi = (mix(vec3(0.9, 0.10, 0.01), vec3(6.5, 2.3, 0.35), hot * hot * (1.0 - 0.75 * skin)) * hot + vec3(0.30, 0.055, 0.006) * exp(-d * 0.55) * sat(w * 4.0)) * (0.85 + 0.15 * sin(uTime * 0.7 + u * 0.2));
-    alb *= 1.0 - 0.7 * exp(-d * 0.9) * sat(w * 4.0);
+    float hot = sat((w - d) / (0.85 * w + 0.01)), skin = smoothstep(0.38, 0.60, vnoise(vec3(vP.xz * 1.6, uTime * 0.08)) * 0.7 + vnoise(vec3(vP.xz * 4.3, uTime * 0.12)) * 0.3);
+    emi = (mix(vec3(0.55, 0.045, 0.004), vec3(4.2, 1.05, 0.09), hot * hot * (1.0 - skin)) * hot * (1.0 - 0.72 * skin * smoothstep(0.1, 0.5, hot)) + vec3(0.34, 0.050, 0.004) * exp(-d * 0.42) * sat(w * 4.0)) * (0.85 + 0.15 * sin(uTime * 0.7 + u * 0.2));
+    alb *= 1.0 - 0.8 * exp(-max(d - w, 0.0) * 0.7) * sat(w * 4.0);
+    ao *= 1.0 - 0.6 * exp(-abs(d - w - 0.25) * 3.0) * sat(w * 4.0);
   }
   Surf s = Surf(vP, N, alb, emi, rough, 0.0, ao * g.w, 0.0);
   oCol = vec4(fog(shade(s), vP), 1.0);

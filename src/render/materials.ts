@@ -120,8 +120,8 @@ void main() {
     float pat = sat(smoothstep(0.38, 0.72, b.h * 0.42 + (1.0 - ao) * 0.95 + macro * 0.42 - 0.14) * (1.0 - 0.75 * uAwake));
     vec3 mc = mix(vec3(1.0, 0.58, 0.22) * (0.75 + 0.75 * b.c.r), vec3(0.11, 0.31, 0.25) * (0.6 + b.c.g), pat);
     alb = mix(alb, mc, mt);
-    n = normalize(mix(n, b.n, mt));
-    rough = mix(rough, mix(0.26 + 0.22 * b.h, 0.85, pat), mt);
+    n = normalize(mix(n, mix(on, b.n, 0.30 + 0.70 * pat), mt));      // polished where bare, pitted where it has turned green
+    rough = mix(rough, mix(0.20 + 0.20 * b.h, 0.85, pat), mt);
     metal = mt * (1.0 - pat);
   }
   vec3 N = normalize(vR * n);
@@ -152,7 +152,7 @@ void main() {
   #else
   alb = mix(alb, vec3(0.10, 0.15, 0.07), smoothstep(0.60, 0.95, up * 0.34 + n1 * 0.7 + n2 * 0.2 + grow * uCover.x) * 0.7);
   #endif
-  float sed = smoothstep(0.62, 0.90, up + (n2 - 0.5) * 0.35 + (t.h - 0.5) * -0.35) * uCover.z * smoothstep(0.30, 0.60, n1 + 0.22);
+  float sed = smoothstep(0.62, 0.90, up + (n2 - 0.5) * 0.35 + (t.h - 0.5) * -0.35) * uCover.z * smoothstep(0.38, 0.70, n1 * 0.8 + n2 * 0.25 + 0.06);
   sed = max(sed, smoothstep(0.75, 0.05, ground + (n2 - 0.5) * 0.9 - max(up, 0.0) * 0.25));
   if (sed > 0.01) {
     Tex g = planar(vP.xz / 4.6, 2.0);
@@ -181,19 +181,22 @@ void main() {
       float tall = max(vO.y - vI.x * 11.0, 0.0);
       float root = exp(-tall * 0.45);
       vec3 body = vec3(0.0);
+      float veil = 0.0;
       for (int i = 0; i < CELLS; i++) {
         float k = float(i);
-        vec3 q = (vO + rd * (0.35 + 1.5 * k)) * vec3(1.0, 0.30, 1.0) * (0.66 - 0.26 * k);
-        vec2 cl = cells(q);
+        vec3 q = vO + rd * (0.35 + 1.6 * k);
+        vec2 cl = cells(q * vec3(1.0, 0.30, 1.0) * (0.66 - 0.26 * k));
         float face = 0.5 + 0.5 * dot(normalize(vec3(h11(cl.x), h11(cl.x + 3.1), h11(cl.x + 7.7)) - 0.5), -rd);
-        body += (hc * (0.10 + 0.85 * pow(face, 3.0)) + pale * 0.55 * smoothstep(0.93, 1.0, face) + pale * 0.16 * smoothstep(0.05, 0.0, cl.y)) * (1.0 - 0.35 * k);
+        body += (hc * 0.75 * pow(face, 4.0) + pale * 0.8 * smoothstep(0.95, 1.0, face)) * (1.0 - 0.35 * k);
+        veil += pow(vnoise(q * vec3(1.5, 0.55, 1.5) + vnoise(q * 3.7) * 0.5), 4.0) * (1.3 - 0.4 * k);
       }
-      body = body * (0.36 + 0.30 * f) * (0.55 + 0.45 * vnoise(vO * vec3(0.8, 0.3, 0.8))) + hc * root * 0.35 + pale * f * 0.7;
+      body = body * 0.34 + mix(hc, pale, 0.35) * veil * 0.85 + hc * (0.045 + 0.30 * root) + pale * f * 0.85;
+      body += (waterCol(reflect(-V, wn), vP.y) * (1.0 - uDark) + glowVol(vP + wn * 2.0)) * (0.05 + 0.9 * f);
       alb = mix(alb, hc * 0.05, g);
       N = normalize(mix(N, wn, g));
       rough = mix(rough, 0.10, g);
       ao = mix(ao, 1.0, g * 0.7);
-      emi += g * (body * vI.w * (0.75 + 0.25 * pulse + 0.7 * uAwake) * 1.5 + thru * 0.55 * (1.0 - 0.6 * f));
+      emi += g * (body * vI.w * (0.75 + 0.25 * pulse + 0.7 * uAwake) * (0.85 - 0.25 * uDark) + thru * (0.62 - 0.30 * root) * (1.0 - 0.6 * f));
     }
   #endif
   Surf s = Surf(vP, N, max(alb, 0.0), emi, clamp(rough, 0.08, 1.0), metal, ao, 0.0);
@@ -384,7 +387,7 @@ void fishSkin(int k, vec2 q, float fin, out vec3 c, out float rough, out float s
   float s = q.x, h = q.y;
   rough = 0.34; shine = 0.5;
   if (k == 0) {                                    // blue tang
-    c = vec3(0.02, 0.10, 0.62);
+    c = vec3(0.022, 0.085, 0.42);
     float pal = band(h + 0.30 * sin(s * 3.6 + 0.3), 0.86, 0.13) * smoothstep(0.12, 0.25, s) * smoothstep(1.0, 0.78, s);
     pal = max(pal, band(length((q - vec2(0.42, 0.52)) * vec2(1.0, 0.8)), 0.24, 0.05) * step(0.2, s));
     c = mix(c, vec3(0.006, 0.008, 0.03), pal);

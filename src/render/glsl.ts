@@ -57,7 +57,7 @@ vec3 daylight(float y) { return exp(-KD * max(0.0, SURF - y)); }
 vec3 waterCol(vec3 d, float y) {
   float yy = clamp(y + d.y * 42.0, -110.0, SURF);
   float up = sat(d.y * 0.5 + 0.5);
-  vec3 e = mix(vec3(0.006, 0.074, 0.235), vec3(0.062, 0.440, 0.520), pow(up, 2.1)) * daylight(yy);
+  vec3 e = mix(vec3(0.010, 0.050, 0.255), vec3(0.062, 0.430, 0.540), pow(up, 2.25)) * daylight(yy);
   float m = max(dot(d, uSun), 0.0);
   e += uSunCol * daylight(yy) * vec3(0.055, 0.13, 0.15) * (0.30 * pow(m, 5.0) + 0.75 * pow(m, 26.0));
   float deep = smoothstep(-6.0, -72.0, y);
@@ -83,7 +83,7 @@ float sunShadow(vec3 p, vec3 n) {
   }
   return r / float(SHADOW_TAPS);
 }
-vec2 causUv(vec3 p) { return (p.xz - uSun.xz / uSun.y * p.y) / 15.0 + vec2(uTime * 0.004, uTime * 0.0025); }
+vec2 causUv(vec3 p) { return (p.xz - uSun.xz / uSun.y * p.y) / 10.5 + vec2(uTime * 0.004, uTime * 0.0025); }
 vec3 caustics(vec3 p) {
   float f = fract(uTime / 6.5) * 32.0, k = floor(f), w = f - k;
   float k2 = mod(k + 1.0, 32.0);
@@ -96,11 +96,11 @@ vec3 caustics(vec3 p) {
   #else
     vec3 c = vec3(mix(texture(uCaustics, vec3(uv, k)).r, texture(uCaustics, vec3(uv, k2)).r, w));
   #endif
-  float g = texture(uCaustics, vec3(uv.yx * 0.31 + 0.37, k)).r;     // slow swell brightens and dims whole patches
+  float g = texture(uCaustics, vec3(uv.yx * 0.22 + 0.37, k)).r;     // slow swell brightens and dims whole patches
   float fine = texture(uCaustics, vec3(uv * 2.3 + vec2(0.21, 0.67), k2)).r;   // a second, smaller net breaks the even mesh
   c = c * c * (2.2 + 9.0 * fine * fine);
-  float near = exp(-distance(p, uCam) * 0.018);                      // far away the net blurs into plain light
-  return mix(vec3(1.0), c, (0.18 + 0.54 * near) * smoothstep(0.05, 0.55, g + 0.18)) * (0.60 + 1.0 * g * g * 6.0 * 0.45);
+  float near = exp(-distance(p, uCam) * 0.022);                      // far away the net blurs into plain light
+  return mix(vec3(1.0), c, (0.16 + 0.46 * near) * smoothstep(0.05, 0.55, g + 0.18)) * (0.60 + 1.0 * g * g * 6.0 * 0.45);
 }
 
 /* ---- glow of crystals, runes and the core ---------------------------- */
@@ -145,14 +145,14 @@ vec3 shade(Surf s) {
   vec3 c = dif * sun * nw + spec(s.n, v, uSun, f0, s.rough) * sun * 2.2;
   // skylight from the surface, bounce from the sand
   float up = s.n.y * 0.5 + 0.5;
-  vec3 amb = day * night * mix(vec3(0.165, 0.255, 0.245), vec3(0.42, 0.80, 0.92), pow(up, 1.65)) + vec3(0.0035, 0.0065, 0.013) + uDark * smoothstep(-20.0, -60.0, s.p.y) * vec3(0.006, 0.016, 0.030) * (0.4 + 1.2 * up);
+  vec3 amb = day * night * mix(vec3(0.165, 0.255, 0.245), vec3(0.42, 0.80, 0.92), pow(up, 1.65)) + vec3(0.0035, 0.0065, 0.013) + uDark * smoothstep(-20.0, -60.0, s.p.y) * vec3(0.020, 0.060, 0.115) * (0.35 + 1.3 * up);
   vec3 r = reflect(-v, s.n);
   float fres = 0.6 * pow(1.0 - max(dot(s.n, v), 0.0), 5.0); // water hides most of the glance
   vec3 F = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * fres;
   vec3 env = waterCol(r, s.p.y);
   if (s.metal > 0.01) {   // the eye adapts to the blue, so gold must still read as gold; ripples overhead break the reflection
     float sky = smoothstep(-0.35, 0.75, r.y + (vnoise(r * 4.0 + s.p * 0.15) - 0.5) * 0.7);
-    env = mix(env, dot(env, vec3(0.3, 0.5, 0.2)) * vec3(1.9, 1.05, 0.55) * (0.25 + 1.75 * sky * sky), 0.85 * s.metal);
+    env = mix(env, dot(env, vec3(0.3, 0.5, 0.2)) * vec3(1.9, 1.05, 0.55) * (0.12 + 2.1 * sky * sky * sky), 0.88 * s.metal);
   }
   c += s.ao * (dif * amb + F * env * mix(2.6, 1.0, s.rough) * (0.5 + 0.5 * s.ao) * (1.0 + 1.4 * s.metal));
   // baked glow field: direction taken from its gradient

@@ -160,7 +160,7 @@ void main() {
   float r2 = dot(c, c);
   vec2 uv = vUv;
   float z = lin(textureLod(uDepth, uv, 0.0).r);
-  vec2 ca = c * r2 * 0.012;                // faint colour fringe of a dive mask
+  vec2 ca = c * r2 * 0.005;                // faint colour fringe of a dive mask
   vec3 hdr = vec3(textureLod(uHdr, uv + ca, 0.0).r, textureLod(uHdr, uv, 0.0).g, textureLod(uHdr, uv - ca, 0.0).b);
   vec4 v = volume(uv, z);
   vec3 col = hdr * v.a + v.rgb;

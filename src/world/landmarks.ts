@@ -185,7 +185,7 @@ export const MANTAS: ReadonlyArray<MantaSpec> = [
 export const TOUR_POSES: ReadonlyArray<readonly [number, number, number, number, number, number]> = [
   [0, 6.5, 113, 0, 14.5, 0],
   [23, 8, 41, 0, 15, 0],
-  [58, 17, -10, 62, 34, -90],
+  [49, 15, -31, 62, 27, -96],
   [-70, 13, 134, -98, 8, 98],
   [-70, 6, -45, -90, 4, -62],
   [78, 8.5, 128, 54, -5.5, 95],

@@ -225,7 +225,7 @@ export class AtlantisEngine {
 
     this.shared = {
       uTime: { value: 0 }, uCam: { value: this.camPos }, uFwd: { value: new THREE.Vector3(0, 0, -1) }, uVP: { value: new THREE.Matrix4() },
-      uSun: { value: this.sunDir }, uSunCol: { value: new THREE.Vector3(3.5, 3.25, 2.75) },
+      uSun: { value: this.sunDir }, uSunCol: { value: new THREE.Vector3(3.75, 3.25, 2.55) },
       uShadowM: this.lightVP, uShadow: { value: null }, uShadowTexel: { value: 1 / 2048 }, uCaustics: { value: lib.caustics },
       uGlow: { value: glow }, uGlowMin: { value: v3(CITY_BOX.min) }, uGlowInv: { value: inv(CITY_BOX.size) }, uRiftMin: { value: v3(RIFT_BOX.min) }, uRiftInv: { value: inv(RIFT_BOX.size) },
       uGround: { value: ground }, uPL: { value: Array.from({ length: 20 }, () => new THREE.Vector4()) },
@@ -451,7 +451,7 @@ export class AtlantisEngine {
     const L = this.o.world.layout;
     const beat = 0.85 + 0.15 * Math.sin(t * (0.8 + 1.6 * awake));
     const w = 0.8 * awake;
-    list.push({ p: [0, 14.2, 0], r: 62, c: [(26 - 6 * awake) * beat * (1 - w * 0.6), (10.5 + 3 * awake) * beat, (2.4 + 17 * awake) * beat] });
+    list.push({ p: [0, 14.2, 0], r: 62, c: [(62 - 20 * awake) * beat * (1 - w * 0.6), (23 + 4 * awake) * beat, (4.5 + 28 * awake) * beat] });
     L.conduits.forEach((c, i) => {
       const a = v.conduits[i] ?? 0;
       const h = hueColor(c.hue);

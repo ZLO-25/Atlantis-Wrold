@@ -475,7 +475,7 @@ def rotunda(P):
     seg, nz = 144, 40
     t = np.linspace(0, 1, nz)
     out = [(R * np.cos(x * np.pi / 2 * .985), zd + H * np.sin(x * np.pi / 2 * .985)) for x in t]
-    ribs = lambda r, z, a: r * (1 + .020 * np.clip(np.cos(a * 24) * 3 - 1.8, 0, 1)) + .10 * np.sign(np.sin((z - zd) * 2.3)) * 0
+    ribs = lambda r, z, a: r * (1 + .013 * (.5 + .5 * np.cos(a * 16)) ** 3)
     g = lathe(out, seg, ribs, metal=1.0)
     ob = to_obj(g, 'shell', smooth_angle=60)
     mod(ob, 'SOLIDIFY', thickness=.35, offset=-1)
@@ -496,7 +496,7 @@ def rotunda(P):
     def dent(v, n):
         return fbm(v, .10, 3, 4) * .35
     displace(ob, dent)
-    finish(P, 'rotunda_dome', ob, (26000, 6000, 1200), ao=7, ground=False, angle=48)
+    finish(P, 'rotunda_dome', ob, (26000, 6000, 1200), ao=7, ground=False, angle=70)
 
     # armillary rings, unit radius
     for nm, w, d in (('ring_a', .052, .030), ('ring_b', .036, .036)):
@@ -525,7 +525,7 @@ def amphitheater(P):
         f.merge(lathe([(8.8, .16), (3.2, .18)], n))
         f.merge(lathe([(3.2, .18), (2.2, .18)], n, relief=1, repeat=2))
         f.merge(lathe([(2.2, .18), (0, .18)], n))
-        f.merge(lathe([(12.0, -1.5), (12.0, -.05), (34.0, 9.6), (35.4, 9.7), (35.4, 4.0)], n, a0=span0 - .02, a1=span1 + .02, flip=True))
+        f.merge(lathe([(12.0, -1.5), (12.0, -.05), (34.0, 9.6), (35.4, 9.7), (35.6, -3.0)], n, a0=span0 - .02, a1=span1 + .02, flip=True))
         return f
     rows = 15
     span0, span1 = np.radians(-28), np.radians(208)
@@ -541,9 +541,12 @@ def amphitheater(P):
                 continue
             if noise(np.array([[np.cos(a) * r0 * .11, np.sin(a) * r0 * .11, 3.0]]), 1, 5)[0] > .42:
                 continue
-            w = arc * r0 / n - .04
-            j = rng.normal(0, .02, 3)
-            g.merge(block((w, 1.5, .72), 1.0, int(rng.integers(1e6)), .035, .2), xform((np.cos(a) * (r0 + .7) + j[0], np.sin(a) * (r0 + .7) + j[1], z + j[2]), (rng.normal(0, .012), 0, a - np.pi / 2)))
+            w = arc * (r0 + .7) / n - .05
+            j = rng.normal(0, .035, 3)
+            seat = block((w, 1.5, .72), 1.0, int(rng.integers(1e6)), .035, .2)
+            for q in seat.v:                                    # a wedge, so neighbours meet along the curve
+                q[:, 0] *= 1 + q[:, 1] / (r0 + .7)
+            g.merge(seat, xform((np.cos(a) * (r0 + .7) + j[0], np.sin(a) * (r0 + .7) + j[1], z + j[2]), (rng.normal(0, .02), rng.normal(0, .012), a - np.pi / 2)))
         for a in aisles:
             for h in range(2):
                 g.merge(block((1.7, .74, .36), 1.0, k * 9 + h, .02, .1), xform((np.cos(a) * (r0 + .35 + .7 * h), np.sin(a) * (r0 + .35 + .7 * h), z - .18 + .34 * h), (0, 0, a - np.pi / 2)))

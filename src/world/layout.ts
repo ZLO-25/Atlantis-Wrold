@@ -620,6 +620,8 @@ export function buildLayout(): Layout {
       const y = terrainHeight(x, z);
       const s = 1.2 + 2.6 * rr(k, 193) ** 2;
       const hue = [0.42, 0.52, 0.72, 0.80][k % 4];
+      const [y0, y1] = foot(x, z, 0, 1.2 * s, 1.2 * s);
+      if (y1 - y0 > 2.6 * s) continue; // sheer rock holds no crystal
       const q = lean(x, z);
       const sink = 0.16 * s;
       add(k % 2 || q.pitch > 0.35 ? 'crystal_a' : 'crystal_b', x - Math.sin(q.yaw) * Math.sin(q.pitch) * sink, y - Math.cos(q.pitch) * sink, z - Math.cos(q.yaw) * Math.sin(q.pitch) * sink, q.yaw, s, { hue, glow: 1.3, grow: 0, pitch: q.pitch, roll: (rr(k, 194) - 0.5) * 0.3 });
@@ -634,7 +636,8 @@ export function buildLayout(): Layout {
     }
     const kx = -106;
     const kz = -228;
-    add('skeleton', kx, foot(kx, kz, 0.5, 12, 3)[0] - 1.2, kz, 0.5, 1.15, { grow: 0.1 });
+    add('skeleton', kx, foot(kx, kz, 0.5, 12, 3)[0] - 0.3, kz, 0.5, 1.15, { grow: 0.1 });
+    light(kx, -90, kz, 0.72, 1.6, 26);
     for (let k = 0; k < 16; k++) {
       const x = ax + (rr(k, 195) - 0.5) * 90;
       const z = az + (rr(k, 196) - 0.5) * 60;
