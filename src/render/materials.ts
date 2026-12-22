@@ -151,18 +151,25 @@ void main() {
     if (g > 0.05) {
       vec3 V = normalize(uCam - vP);
       float f = pow(1.0 - abs(dot(wn, V)), 2.2);
-      vec3 q = vO * 1.4 + refract(-V, wn, 0.72) * 1.8;
-      float veins = smoothstep(0.30, 0.95, vnoise(q * vec3(0.9, 0.35, 0.9)) * 0.7 + vnoise(q * vec3(2.3, 0.8, 2.3)) * 0.4);
-      float core = sat(1.15 - 1.35 * abs(dot(wn, V)) * 0.55);
-      vec3 body = hc * (0.22 + 0.95 * veins + 1.1 * f) + vec3(0.6, 0.8, 1.0) * f * 0.22;
+      // look into the stone: three depths of haze and fracture planes, with the water shining through
+      vec3 rd = refract(-V, wn, 0.75);
+      vec3 thru = (waterCol(rd, vP.y) * (1.0 - uDark) + glowVol(vP + rd * 3.0)) * mix(vec3(1.0), hc, 0.7);
+      float milk = 0.0, crack = 0.0;
+      for (int i = 0; i < 3; i++) {
+        float k = float(i);
+        vec3 q = vO * 0.9 + rd * (0.5 + 1.2 * k);
+        float h = vnoise(q * vec3(1.1, 0.45, 1.1));
+        milk += h * (0.5 - 0.12 * k);
+        float pl = q.x * 1.7 + q.y * 0.9 - q.z * 1.3 + h * 2.2 + k * 1.9;
+        crack += smoothstep(0.07, 0.0, abs(fract(pl * 0.45) - 0.5)) * vnoise(q * 2.7 + k * 7.0) * (1.0 - 0.25 * k);
+      }
+      vec3 body = hc * (0.05 + 0.85 * milk * milk) + (hc * 1.3 + 0.18) * crack * 0.5 + mix(hc, vec3(0.75, 0.92, 1.0), 0.5) * f * 0.8;
       alb = mix(alb, hc * 0.05, g);
       N = normalize(mix(N, wn, g));
       rough = mix(rough, 0.10, g);
       ao = mix(ao, 1.0, g * 0.7);
-      emi += body * g * vI.w * (0.75 + 0.25 * pulse + 0.7 * uAwake) * core * 1.5;
+      emi += g * (body * vI.w * (0.75 + 0.25 * pulse + 0.7 * uAwake) * 1.5 + thru * 0.6);
     }
-  #else
-    if (rowf < 0.55) emi += hc * vC.b * vI.w * pulse * (1.3 + 1.6 * uAwake);
   #endif
   Surf s = Surf(vP, N, max(alb, 0.0), emi, clamp(rough, 0.08, 1.0), metal, ao, 0.0);
   oCol = vec4(fog(shade(s), vP), 1.0);
@@ -372,7 +379,7 @@ void fishSkin(int k, vec2 q, float fin, out vec3 c, out float rough, out float s
     c = mix(vec3(1.0, 0.36, 0.10), vec3(0.95, 0.22, 0.45), smoothstep(0.2, 0.8, h));
     c = mix(c, vec3(0.65, 0.25, 0.85), band(h - s * 0.4, 0.42, 0.05) * smoothstep(0.35, 0.1, s));
   } else if (k == 4 || k == 5) {                   // jack, sardine: silver mirror with a dark back
-    c = mix(vec3(0.72, 0.78, 0.80), vec3(0.06, 0.16, 0.20), smoothstep(0.62, 0.88, h));
+    c = mix(vec3(0.48, 0.55, 0.58), vec3(0.045, 0.13, 0.17), smoothstep(0.48, 0.80, h));
     c = mix(c, k == 4 ? vec3(0.70, 0.62, 0.25) : vec3(0.10, 0.30, 0.42), band(h, 0.64, 0.035) * 0.7);
     rough = 0.20; shine = 1.0;
   } else if (k == 6) {                             // lanternfish
@@ -388,7 +395,8 @@ void fishSkin(int k, vec2 q, float fin, out vec3 c, out float rough, out float s
 }
 void main() {
   vec3 n = normalize(vN), V = normalize(uCam - vP);
-  if (dot(n, V) < 0.0) n = -n;
+  if (!gl_FrontFacing) n = -n;                      // fins are single sheets
+  n = normalize(n - V * min(dot(n, V) - 0.06, 0.0)); // edge samples may point away from the eye
   float part = vC.g, fin = step(0.12, part) * step(part, 0.37), eye = step(0.37, part);
   vec3 alb, emi = vec3(0.0);
   float rough = 0.5, shine = 0.0, wrap = 0.25;
@@ -430,7 +438,7 @@ void main() {
     #elif KIND == 3
       if (fin > 0.5) {
         float cr = smoothstep(0.42, 0.55, vnoise(vO * vec3(26.0, 26.0, 34.0)));
-        alb = mix(vec3(0.62, 0.56, 0.36), vec3(0.10, 0.085, 0.045), cr);
+        alb = mix(vec3(0.34, 0.30, 0.18), vec3(0.075, 0.062, 0.032), cr);
       } else {
         float ray = 0.5 + 0.5 * sin(atan(vO.x, vO.z + 0.2) * 34.0 + vnoise(vO * 9.0) * 5.0);
         alb = mix(vec3(0.10, 0.065, 0.025), vec3(0.38, 0.27, 0.10), ray * (0.45 + 0.55 * vnoise(vO * 13.0)));
@@ -470,7 +478,7 @@ void main() {
     vec3 r = reflect(-V, n);
     float fl = pow(sat(dot(r, uSun)), 7.0);
     vec3 irid = 0.75 + 0.25 * cos(6.2832 * (dot(n, V) * 1.3 + vec3(0.0, 0.33, 0.67)));
-    c += shine * irid * (uSunCol * daylight(vP.y) * fl * 1.5 * (1.0 - uDark) + waterCol(r, vP.y) * 1.25) * mix(vec3(1.0), alb * 1.6, 0.35) * (1.0 - fin * 0.7);
+    c += shine * irid * (uSunCol * daylight(vP.y) * fl * 0.9 * (1.0 - uDark) + waterCol(r, vP.y) * 0.62) * mix(vec3(1.0), alb * 1.6, 0.35) * (1.0 - fin * 0.7);
   }
   oCol = vec4(fog(c, vP), 1.0);
 }`;

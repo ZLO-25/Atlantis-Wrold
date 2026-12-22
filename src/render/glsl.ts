@@ -98,7 +98,8 @@ vec3 caustics(vec3 p) {
   #endif
   float g = texture(uCaustics, vec3(uv.yx * 0.31 + 0.37, k)).r;     // slow swell brightens and dims whole patches
   c = c * c * 6.0;
-  return mix(vec3(1.0), c, 0.86) * (0.45 + 1.35 * g * g * 6.0 * 0.45);
+  float near = exp(-distance(p, uCam) * 0.013);                      // far away the net blurs into plain light
+  return mix(vec3(1.0), c, 0.30 + 0.56 * near) * (0.45 + 1.35 * g * g * 6.0 * 0.45);
 }
 
 /* ---- glow of crystals, runes and the core ---------------------------- */
@@ -145,7 +146,7 @@ vec3 shade(Surf s) {
   float up = s.n.y * 0.5 + 0.5;
   vec3 amb = day * night * mix(vec3(0.13, 0.22, 0.23), vec3(0.42, 0.80, 0.92), up * up) + vec3(0.0035, 0.0065, 0.013);
   vec3 r = reflect(-v, s.n);
-  float fres = pow(1.0 - max(dot(s.n, v), 0.0), 5.0);
+  float fres = 0.6 * pow(1.0 - max(dot(s.n, v), 0.0), 5.0); // water hides most of the glance
   vec3 F = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * fres;
   c += s.ao * (dif * amb + F * waterCol(r, s.p.y) * mix(2.6, 1.0, s.rough) * (0.5 + 0.5 * s.ao));
   // baked glow field: direction taken from its gradient

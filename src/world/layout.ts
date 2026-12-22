@@ -106,6 +106,13 @@ export function buildLayout(): Layout {
     return [lo, hi];
   };
 
+  /** Stand a thing square on a slope: which way it leans and how far. */
+  const lean = (x: number, z: number, most = 1.35): { yaw: number; pitch: number } => {
+    const gx = (terrainHeight(x + 1, z) - terrainHeight(x - 1, z)) / 2;
+    const gz = (terrainHeight(x, z + 1) - terrainHeight(x, z - 1)) / 2;
+    return { yaw: Math.atan2(-gx, -gz), pitch: Math.min(most, Math.atan(Math.hypot(gx, gz)) * 0.92) };
+  };
+
   /* reserved ground, so reefs and ruins do not grow through each other */
   const taken: [number, number, number][] = [[0, 0, 50], [POS[0], POS[1], 19], [AMPH[0], AMPH[1], 37], [SHIP[0], SHIP[1], 23]];
   for (const c of CONDUITS) taken.push([c.x, c.z, 6]);
@@ -437,7 +444,8 @@ export function buildLayout(): Layout {
     const s = 0.9 + 1.5 * rr(i, 103) ** 2;
     const hue = [0.44, 0.74, 0.32, 0.46, 0.0, 0.38, 0.80][i % 7];
     const y = terrainHeight(x, z);
-    add(i % 3 ? 'crystal_a' : 'crystal_b', x, y, z, rr(i, 104) * 6, s, { hue, glow: 1.15, grow: 0.5 });
+    const q = lean(x, z, 0.7);
+    add(i % 3 ? 'crystal_a' : 'crystal_b', x, y, z, q.pitch > 0.12 ? q.yaw : rr(i, 104) * 6, s, { hue, glow: 1.15, grow: 0.5, pitch: q.pitch > 0.12 ? q.pitch : 0 });
     light(x, y + 1.6 * s, z, hue, 0.75 * s, 18);
     claim(x, z, 2);
     n++;
@@ -600,8 +608,11 @@ export function buildLayout(): Layout {
       const y = terrainHeight(x, z);
       const s = 1.2 + 2.6 * rr(k, 193) ** 2;
       const hue = [0.42, 0.52, 0.72, 0.80][k % 4];
-      add(k % 2 ? 'crystal_a' : 'crystal_b', x, y - 0.1, z, k, s, { hue, glow: 1.3, grow: 0, pitch: (rr(k, 194) - 0.5) * 0.5 });
-      light(x, y + 1.8 * s, z, hue, 0.9 * s, 22);
+      const q = lean(x, z);
+      add(k % 2 ? 'crystal_a' : 'crystal_b', x, y - 0.1, z, q.yaw, s, { hue, glow: 1.3, grow: 0, pitch: q.pitch, roll: (rr(k, 194) - 0.5) * 0.3 });
+      const up = Math.cos(q.pitch) * 1.8 * s;
+      const out = Math.sin(q.pitch) * 1.8 * s;
+      light(x + Math.sin(q.yaw) * out, y + up, z + Math.cos(q.yaw) * out, hue, 0.9 * s, 22);
     }
     const kx = -106;
     const kz = -228;

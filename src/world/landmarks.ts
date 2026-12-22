@@ -136,7 +136,7 @@ export const DISTRICTS: ReadonlyArray<DistrictDef> = [
     y: -80,
     z: -245,
     radius: 90,
-    pose: [-54, -76, -252, -78, -90, -245],
+    pose: [-95, -77, -261, -74, -88, -238],
     maxY: -36,
   },
 ];
@@ -156,7 +156,7 @@ export const STELAE: ReadonlyArray<SteleDef> = [
   { id: 4, key: 'stele_amphitheater', x: 40, y: 0, z: 96, yaw: 2.1, district: 'amphitheater' },
   { id: 5, key: 'stele_shipwreck', x: -84, y: 0, z: 108, yaw: -0.95, district: 'shipwreck' },
   { id: 6, key: 'stele_gardens', x: -82, y: 0, z: -48, yaw: 0.35, district: 'gardens' },
-  { id: 7, key: 'stele_abyss', x: -64, y: -95, z: -234, yaw: 2.6, district: 'abyss' },
+  { id: 7, key: 'stele_abyss', x: -64, y: -95, z: -252, yaw: -1.2, district: 'abyss' },
 ];
 
 export const SCHOOLS: ReadonlyArray<SchoolSpec> = [
@@ -186,7 +186,7 @@ export const TOUR_POSES: ReadonlyArray<readonly [number, number, number, number,
   [-70, 13, 134, -98, 8, 98],
   [-70, 6, -45, -90, 4, -62],
   [47, 11, 101, 74, 1, 125],
-  [-54, -76, -252, -78, -90, -245],
+  [-95, -77, -261, -74, -88, -238],
   [0, 54, 138, 0, 28, 0],
 ];
 
@@ -199,13 +199,13 @@ export const FK: ReadonlyArray<number> = [
   30, 34, -52, 57, 26, -100,
   112, 26, -62, 57, 22, -100,
   90, 29, -30, 104, 10, 10,
-  106, 14, 60, 57, -4, 100,
+  92, 19, 62, 62, -4, 104,
   64, 27, 112, 0, 12, 96,
   -38, 31, 106, -113, 6, 113,
   -61, 38, 89, -113, 8, 113,
   -79, 16, 38, -80, 3, -50,
-  -66, 42, -188, -76, -50, -245,
-  -54, -72, -252, -78, -90, -245,
+  -60, 36, -170, -80, -62, -246,
+  -94, -75, -260, -75, -88, -240,
   -84, 46, -186, 0, 22, 0,
 ];
 

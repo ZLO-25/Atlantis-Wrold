@@ -21,7 +21,6 @@ def pack(path):
     n = struct.unpack('<I', b[4:8])[0]
     head = json.loads(b[8:8 + n])
     base = 8 + n
-    base += -base % 4 if False else 0
     out = {}
     for a in head['arrays']:
         dt = np.dtype({'Uint32Array': '<u4', 'Uint16Array': '<u2', 'Uint8Array': 'u1', 'Float32Array': '<f4'}[a['type']])

@@ -1,92 +1,88 @@
 # 亞特蘭提斯：深淵紀元 · Atlantis: Abyssal Epoch
 
-A real-time WebGPU underwater civilization exploration experience built with TypeScript, WGSL, Web Workers, and Web Audio API.
+**▶ [zlo-25.github.io/Atlantis-Wrold](https://zlo-25.github.io/Atlantis-Wrold/)**
 
-潛入沉沒於碧藍深海的亞特蘭提斯黃金水城——透過 WebGPU 即時體積光、GPU Compute 魚群模擬與水聲程序化音景，喚醒四方山銅導管、破譯八座古碑，並下潛至海床下 95 公尺的深淵裂谷。
+在瀏覽器裡潛進沉沒的亞特蘭提斯。通過四場試煉、喚醒四條靈脈，讓城市中央的大星盤重新發光。
 
----
+Dive through sunken Atlantis in your browser. Pass four trials, wake four ley lines and set the great astrolabe alight again.
 
-## Features · 核心特色
+## 怎麼玩 · How to play
 
-- **Modern WebGPU Pipeline**
-  - Compute Shader Boids (`boids.wgsl`) with spatial school attraction, alignment, separation, and sonar shockwave scattering.
-  - Reverse-Z Depth Prepass + Forward HDR PBR (`scene.wgsl`) with 3D procedural caustics, directional sliding shadow map (`shadow.wgsl`), and 4-per-cell clustered point lights.
-  - Half-resolution volumetric god-rays, diver spotlight scatter, 5-mip dual-Kawase bloom, ACES Filmic tonemapping, and edge-aware AA (`post.wgsl`).
-  - Dynamic Resolution Scaling (DRS) driven by GPU timestamp queries (`timestamp-query`) with seamless `device.lost` recovery.
-- **8 Interconnected Districts & -95m Abyssal Rift**
-  - Solar Astrolabe Plaza, First Ring Colonnade, Golden Canal, Sanctuary of Poseidon, Sunken Resonant Amphitheater, Orichalcum Barque Wreck, Bioluminescent Coral Gardens, and the `-95m` Orichalcum Abyssal Rift with black smokers and leviathan fossil ribs.
-- **Interactive Gameplay & Diegetic Visor HUD**
-  - 6-DOF submersible physics with Spatial Collider Grid (`SpatialColliderGrid`) and Manta Ray slipstream gliding.
-  - Acoustic Sonar Pulse (`[F]`) that propagates a glowing cyan wavefront, reveals buried orichalcum veins, and awakens Elemental Conduits (`0/4`) & Stelae (`0/8`).
-  - Bilingual `zh-TW / EN` UI, Codex (`[J]`), Photo Mode (`[P]`) with sun elevation control & PNG capture, SRE Telemetry (`[F3]`), and a 70s Cinematic Tour.
-  - **Interactive Canvas 2D Abyssal Atlas Fallback** when WebGPU is unavailable (`?nowebgpu=1`), featuring animated water caustics, clickable 8-district map, full bilingual chronicles, and Web Audio soundscape.
-
----
-
-## Controls · 操作方式
-
-### Keyboard & Mouse · 鍵盤與滑鼠
-| Key / Input | Action (EN) | 操作說明 (繁體中文) |
-|---|---|---|
-| `W / A / S / D` or Arrow Keys | Thrust forward / strafe | 前後左右推進 |
-| `Mouse` (Click viewport to lock) | Free-look pitch & yaw | 點擊畫面鎖定視角環視 |
-| `Space` / `E` | Ascend (when not interacting) | 上浮（非互動時） |
-| `Q` / `C` / `Ctrl` | Descend | 下潛 |
-| `Shift` | Hydrodynamic boost | 加速推進 |
-| `F` | Emit Sonar Pulse (attunes Conduits / decodes Stelae) | 發射聲納脈衝（喚醒導管／破譯古碑） |
-| `E` | Attune nearby Conduit / Decode Stele / Ride Manta Ray | 互動／乘上鬼蝠魟滑翔 |
-| `L` | Toggle Diver Spotlight | 開關探照燈 |
-| `J` | Open / Close Codex Archives | 開啟／關閉銘文典籍 |
-| `P` | Toggle Photo Mode | 切換深海攝影模式 |
-| `F3` | Toggle SRE Performance Telemetry | 切換效能遙測面板 |
-| `Esc` | Pause / Settings & Release Pointer Lock | 暫停選單與釋放滑鼠鎖定 |
-| `1` – `8` (in Tour Mode) | Jump to Landmark Pose | 跳轉至指定地標視角 |
-
-### Touch Controls · 觸控操作
-- **Left Virtual Stick**: Move forward / backward / strafe
-- **Right Screen Drag**: Look around
-- **Action Pad**: `UP` / `DOWN` / `SONAR` / `LIGHT` / `BOOST` / `USE`
-
----
-
-## URL Parameters · 網址參數
-
-| Parameter | Description |
-|---|---|
-| `?lang=zh-TW` \| `?lang=en` | Force initial interface language |
-| `?fly=1` | Launch directly into the 70-second Cinematic Tour |
-| `?pose=0..7` | Start directly at one of the 8 landmark camera poses |
-| `?q=0..2` | Force WebGPU quality tier (`0` Low, `1` Balanced, `2` High) |
-| `?scale=0.25..1.0` | Fix internal render scale (disables DRS) |
-| `?t=<seconds>` | Freeze simulation time at a deterministic timestamp |
-| `?frames=<n>` | Render `n` frames then stop (useful for automated benchmarks) |
-| `?hud=0` | Hide HUD overlay |
-| `?nots=1` | Disable GPU `timestamp-query` |
-| `?nowebgpu=1` | Force Interactive Canvas 2D Abyssal Atlas fallback mode |
-
----
-
-## Development & Testing · 本地開發與測試
-
-```bash
-# Install dependencies
-npm install
-
-# Start Vite dev server
-npm run dev
-
-# Strict TypeScript check
-npm run typecheck
-
-# Run Vitest unit suite
-npm run test
-
-# Production build (outputs to ./dist)
-npm run build
+```
+             讀第一座石碑 First stele
+                      │
+      ┌───────────┬───┴────────┬─────────────┐
+   潮汐 Tides  共鳴 Resonance  疾流 Currents  黑暗 Darkness
+   轉四面銅鏡    重現水晶旋律    限時穿越九環    避開巨鯊、守住祭壇
+   mirrors      melody         ring race      titan shark
+      └───────────┴───┬────────┴─────────────┘
+                      ▼
+            重啟大星盤 Restart the astrolabe
 ```
 
----
+Any order works. On the way there are 30 relics, which upgrade your tank, thruster and sonar, and 14 species to scan for the codex.
 
-## CI/CD & GitHub Pages
+| | 遠征 Expedition | 放鬆 Relaxed |
+|---|---|---|
+| 氧氣 Air | 會用完，到氣泡泉補充 · runs out, refill at bubble vents | 無限 · endless |
+| 鯊魚 Sharks | 會跟蹤並攻擊，用聲納嚇跑 · stalk and bite, sonar scares them | 只會好奇 · only curious |
+| 競速 Ring race | 27 s | 48 s |
 
-The repository includes [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), which automatically runs `npm ci`, `npm run typecheck`, `npm run test`, `npm run build`, and deploys `./dist` to GitHub Pages on pushes to `main`.
+### 操作 · Controls
+
+| Key | 動作 | Action |
+|---|---|---|
+| `W A S D`, mouse | 游動、轉頭 | Swim, look |
+| `E` / `Q` | 上浮、下潛；靠近東西時 `E` 是互動 | Up, down; `E` interacts when something is in reach |
+| `Shift` | 加速 | Sprint |
+| `F` | 聲納：嚇跑鯊魚、讀石碑、顯示附近遺物 | Sonar: scares sharks, reads steles, shows relics nearby |
+| `R` (hold) | 掃描生物 | Scan a species |
+| `L` | 頭燈 | Headlamp |
+| `T` | 切換目標 | Switch goal |
+| `J` `P` `F3` `Esc` | 典籍、拍照、效能、設定 | Codex, photo mode, performance, settings |
+
+Phones get a stick on the left, look on the right, and buttons for the rest.
+
+## 怎麼做的 · How it is built
+
+```
+ Blender 5.3 (Python)          Web Worker                Three.js r188 (WebGL 2)
+ models, textures    ──.glb──► places ~7,500 objects ──► draws the scene ──► browser
+ tools/blender                 bakes ground and glow     src/render
+                                     │                        ▲
+                                     ▼                        │ positions, light, state
+                               rules of the dive  ────────────┘
+                               src/gameplay
+```
+
+- **`tools/blender`** makes every model and texture. See its [README](tools/blender/README.md).
+- **`src/world`** builds the map: terrain, layout, colliders, baked light.
+- **`src/render`** draws it: caustics, light shafts, colour lost with depth, bloom, three levels of detail. Resolution follows the measured GPU time, aiming at 11 ms a frame, and quality drops a level when that is not enough.
+- **`src/gameplay`** holds the rules with no drawing code, so the tests can play a whole expedition with the real swimming physics.
+- **`src/audio`** synthesises all sound and music. There are no audio files.
+
+## 網址參數 · URL parameters
+
+| Parameter | Effect |
+|---|---|
+| `?bench=1` | Fly the 70 s tour once, then show average, p99 and worst frame time |
+| `?fly=1` | Start in the tour |
+| `?pose=0..7` | Start at a landmark |
+| `?q=0..2` | Force quality: low, balanced, high |
+| `?scale=0.25..1` | Fix the render scale |
+| `?w=2560&h=1440` | Fix the canvas size |
+| `?t=<seconds>` | Freeze time |
+| `?hud=0`, `?lang=en`, `?lang=zh-TW` | Hide the HUD, pick the language |
+| `?nogpu=1` | Show the flat map used when 3D is unavailable |
+
+## 開發 · Development
+
+```bash
+npm install
+npm run dev        # local server
+npm run typecheck
+npm run test
+npm run build      # to ./dist
+```
+
+A push to `main` runs all of these and publishes `./dist` to GitHub Pages.
