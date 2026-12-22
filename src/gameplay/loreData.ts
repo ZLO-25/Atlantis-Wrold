@@ -226,8 +226,8 @@ export const CONDUIT_LORE: ReadonlyArray<ConduitLore> = [
       en: 'North Sanctuary East Plinth (79, -118)',
     },
     description: {
-      'zh-TW': '校準外海與環城運河之間的潮汐相位，為星盤注入力場平衡。',
-      en: 'Synchronizes tidal phase pressure between the outer trench and the concentric canals.',
+      'zh-TW': '它只認得陽光。轉動聖殿旁的四面銅鏡，把海面落下的光一面接一面送到祭壇。',
+      en: 'It answers only to sunlight. Turn the four bronze mirrors near the sanctuary and pass the light from one to the next until it reaches the altar.',
     },
   },
   {
@@ -243,12 +243,12 @@ export const CONDUIT_LORE: ReadonlyArray<ConduitLore> = [
       en: 'Resonance / 共鳴',
     },
     directionHint: {
-      'zh-TW': '東南下沉劇場高臺 (72, 122)',
-      en: 'Southeast Theater Rim (72, 122)',
+      'zh-TW': '東南下沉劇場舞台 (57, 100)',
+      en: 'Southeast Theater Stage (57, 100)',
     },
     description: {
-      'zh-TW': '將聲波與海水振盪轉化為可傳導至星盤核心的純淨諧波。',
-      en: 'Transduces deep acoustic standing waves into coherent crystal harmonics for the central dome.',
+      'zh-TW': '它只認得音樂。在劇場舞台聽五根水晶唱歌，再照順序敲回去，一共三段。',
+      en: 'It answers only to music. Listen to the five crystals on the stage and play the tune back, three phrases in all.',
     },
   },
   {
@@ -268,8 +268,8 @@ export const CONDUIT_LORE: ReadonlyArray<ConduitLore> = [
       en: 'Southwest Wreck Outer Reef (-136, 128)',
     },
     description: {
-      'zh-TW': '連結最後一艘運礦艦保留的高純度赤銅合金導流柱。',
-      en: 'Taps the refined orichalcum cargo core carried aboard the final evacuation barque.',
+      'zh-TW': '它只認得速度。九個金環沿著沉船上方的洋流排列，要在時間內全部穿過。',
+      en: 'It answers only to speed. Nine gold rings follow the current over the wreck, and you must clear them all in time.',
     },
   },
   {
@@ -289,8 +289,8 @@ export const CONDUIT_LORE: ReadonlyArray<ConduitLore> = [
       en: 'NNW -95m Abyssal Rift Floor (-78, -245)',
     },
     description: {
-      'zh-TW': '汲取地幔裂谷的最原始熱能，是喚醒太陽星盤的最終脈動。',
-      en: 'Draws primal geothermal flux directly from the -95m mantle fissure to complete the circuit.',
+      'zh-TW': '它只認得勇氣。潛進漆黑的裂谷，避開守在那裡的巨鯊，把手放在祭壇上四秒。',
+      en: 'It answers only to nerve. Go down into the dark, slip past the titan that guards it, and keep your hand on the altar for four seconds.',
     },
   },
 ];

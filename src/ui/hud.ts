@@ -1,10 +1,10 @@
 import { cl } from '../core/math';
 import type { TelemetrySnapshot } from '../core/telemetry';
 import { getDistrictLore } from '../gameplay/loreData';
-import type { NearbyInteractable, QuestProgress } from '../gameplay/questState';
+import type { QuestProgress } from '../gameplay/questState';
+import { GAME_TEXT } from '../i18n/gameText';
 import { type Locale, type LocaleDict } from '../i18n/locales';
 import { CONDUITS, type DistrictId, STELAE, TOUR_DURATION_SEC } from '../world/landmarks';
-import { terrainHeight } from '../world/terrain';
 
 export interface HUDCallbacks {
   onToggleSpotlight: () => void;
@@ -18,7 +18,8 @@ export interface HUDCallbacks {
   onExitTour: () => void;
   onTouchAscend: (dir: number) => void;
   onTouchBoost: (active: boolean) => void;
-  onTouchInteract: () => void;
+  onTouchInteract: (held: boolean) => void;
+  onTouchScan: (held: boolean) => void;
   onTouchJoystick: (forward: number, strafe: number) => void;
   onTouchLookDelta: (dx: number, dy: number) => void;
 }
@@ -28,9 +29,9 @@ export interface HUDUpdateState {
   playerYaw: number;
   district: DistrictId;
   spotlightOn: boolean;
-  mantaGliding: boolean;
   pointerLocked: boolean;
-  nearby: NearbyInteractable | null;
+  /** One line of help for what is in reach, empty for none. */
+  prompt: string;
   progress: Readonly<QuestProgress>;
   telemetry: TelemetrySnapshot;
   tourActive: boolean;
@@ -354,17 +355,18 @@ export class VisorHUD {
     const makeTouchBtn = (id: string): HTMLButtonElement => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'touch-btn';
+      b.className = `touch-btn is-${id}`;
       actions.appendChild(b);
       this.touchButtons[id] = b;
       return b;
     };
-    const bUp = makeTouchBtn('up');
-    const bDown = makeTouchBtn('down');
-    const bSonar = makeTouchBtn('sonar');
     const bSpot = makeTouchBtn('spot');
-    const bBoost = makeTouchBtn('boost');
+    const bScan = makeTouchBtn('scan');
+    const bUp = makeTouchBtn('up');
+    const bSonar = makeTouchBtn('sonar');
     const bInteract = makeTouchBtn('interact');
+    const bDown = makeTouchBtn('down');
+    const bBoost = makeTouchBtn('boost');
 
     this.bindTouchHold(bUp, (held) => {
       this.touchAscendState.up = held;
@@ -380,13 +382,19 @@ export class VisorHUD {
     });
     bSonar.addEventListener('click', () => this.callbacks.onTriggerSonar());
     bSpot.addEventListener('click', () => this.callbacks.onToggleSpotlight());
-    bInteract.addEventListener('click', () => this.callbacks.onTouchInteract());
+    this.bindTouchHold(bInteract, (held) => this.callbacks.onTouchInteract(held));
+    this.bindTouchHold(bScan, (held) => this.callbacks.onTouchScan(held));
 
     this.bindTouchStick();
     this.bindTouchLook();
     this.touchRoot.append(this.touchLookZone, this.touchStickEl, actions);
 
     this.applyLocale(locale, dict);
+  }
+
+  /** Tool names lose their key hint on phones. */
+  private plain(s: string): string {
+    return document.body.classList.contains('is-touch') ? s.replace(/^\[[^\]]+\]\s*/, '') : s;
   }
 
   private syncTouchAscend(): void {
@@ -483,9 +491,9 @@ export class VisorHUD {
       if (key) el.textContent = String(dict[key]);
     });
 
-    this.btnSonar.textContent = dict.toolSonar;
-    this.btnPhoto.textContent = dict.toolPhoto;
-    this.btnMenu.textContent = dict.toolMenu;
+    this.btnSonar.textContent = this.plain(dict.toolSonar);
+    this.btnPhoto.textContent = this.plain(dict.toolPhoto);
+    this.btnMenu.textContent = this.plain(dict.toolMenu);
     this.pointerHintEl.textContent = dict.promptPointerHint;
     this.tourTitleEl.textContent = dict.tourTitle;
     this.tourExitBtn.textContent = dict.tourExit;
@@ -500,6 +508,7 @@ export class VisorHUD {
     this.touchButtons.spot.textContent = dict.touchSpot;
     this.touchButtons.boost.textContent = dict.touchBoost;
     this.touchButtons.interact.textContent = dict.touchInteract;
+    this.touchButtons.scan.textContent = GAME_TEXT[locale].touchScan;
   }
 
   setVisible(visible: boolean): void {
@@ -611,25 +620,11 @@ export class VisorHUD {
 
     // Tools
     this.btnSpot.classList.toggle('is-active', state.spotlightOn);
-    this.btnSpot.textContent = `${this.dict.toolSpotlight} · ${state.spotlightOn ? this.dict.onState : this.dict.offState}`;
-    this.btnCodex.textContent = `${this.dict.toolCodex} ${state.progress.discoveredStelae.length}/8`;
+    this.btnSpot.textContent = `${this.plain(this.dict.toolSpotlight)} · ${state.spotlightOn ? this.dict.onState : this.dict.offState}`;
+    this.btnCodex.textContent = `${this.plain(this.dict.toolCodex)} ${state.progress.discoveredStelae.length}/8`;
 
-    // Prompt
-    let promptText = '';
-    if (state.mantaGliding) {
-      promptText = this.dict.promptMantaGlideActive;
-    } else if (state.nearby) {
-      if (state.nearby.kind === 'conduit') {
-        promptText = state.nearby.alreadyDone ? this.dict.promptConduitDone : this.dict.promptConduitPulse;
-      } else {
-        promptText = state.nearby.alreadyDone ? this.dict.promptSteleDone : this.dict.promptSteleDecode;
-      }
-    } else if (!state.tourActive && terrainHeight(state.playerPos[0], state.playerPos[2]) < -999) {
-      promptText = '';
-    }
-
-    this.promptEl.textContent = promptText;
-    this.promptEl.classList.toggle('is-visible', promptText.length > 0);
+    if (this.promptEl.textContent !== state.prompt && state.prompt) this.promptEl.textContent = state.prompt;
+    this.promptEl.classList.toggle('is-visible', state.prompt.length > 0);
     this.pointerHintEl.classList.toggle('hidden', state.pointerLocked || state.tourActive || state.touchEnabled);
 
     // Tour bar
@@ -660,13 +655,7 @@ export class VisorHUD {
       this.telValues.telTier.textContent = `T${snap.tier}`;
       this.telValues.telBoids.textContent = `${snap.activeBoidCount}`;
       this.telValues.telRecoveries.textContent = `${snap.recoveryCount}`;
-      this.telValues.telAdapter.textContent = snap.adapterDescription.slice(0, 20);
+      this.telValues.telAdapter.textContent = snap.adapterDescription.slice(0, 42);
     }
-  }
-
-  setPromptOverride(text: string): void {
-    if (!text) return;
-    this.promptEl.textContent = text;
-    this.promptEl.classList.add('is-visible');
   }
 }

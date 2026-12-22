@@ -7,12 +7,12 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23050d17' stroke='%234dd2e6' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23e8b954' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%234dd2e6'/%3E%3C/svg%3E" />
     <meta
       name="description"
-      content="Real-time WebGPU underwater sunken city exploration: sonar pulse, 4 elemental orichalcum conduits, 8 ancient stelae, manta slipstream glide, and the -95m Abyssal Rift."
+      content="A 3D dive through the sunken city of Atlantis: four trials, prowling sharks, 30 relics, 14 species to record and a rift 95 m down. Runs in the browser."
     />
     <meta property="og:title" content="亞特蘭提斯：深淵紀元 · Atlantis: Abyssal Epoch" />
     <meta
       property="og:description"
-      content="Explore the sunken citadel of Atlantis in WebGPU with compute-driven boids, volumetric god-rays, and procedural hydrophone audio."
+      content="Dive through the sunken city of Atlantis, pass four trials and bring the great astrolabe back to light."
     />
     <meta property="og:type" content="website" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,11 +23,11 @@
     />
   </head>
   <body>
-    <canvas id="c" aria-label="Atlantis WebGPU Viewport"></canvas>
+    <canvas id="c" aria-label="Atlantis viewport"></canvas>
 
     <section id="title-overlay" aria-label="Title & Decompression Loading">
       <div class="title-topbar">
-        <span class="title-brand-mark">DEEP EPOCH · WEBGPU EXPEDITION</span>
+        <span class="title-brand-mark">ATLANTIS · ABYSSAL EPOCH</span>
         <button id="title-lang-btn" type="button" class="btn btn-sm">繁中 / EN</button>
       </div>
 
@@ -35,9 +35,11 @@
         <p id="title-sub" class="title-subline">ATLANTIS · ABYSSAL EPOCH</p>
         <h1 id="title-heading" class="title-headline">亞特蘭提斯：深淵紀元</h1>
         <p id="title-tagline" class="title-tagline"></p>
+        <p id="title-mode-note" class="title-mode-note"></p>
 
         <div class="title-actions">
           <button id="btn-dive-in" type="button" class="btn btn-primary" disabled></button>
+          <button id="btn-relax" type="button" class="btn" disabled></button>
           <button id="btn-tour" type="button" class="btn btn-gold" disabled></button>
           <button id="btn-title-settings" type="button" class="btn" disabled></button>
         </div>

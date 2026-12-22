@@ -393,6 +393,8 @@ export class DiveController {
   currentStrength = 0;
   bobEnabled = true;
   mantaGlideIdx = -1;
+  /** Thruster upgrade. */
+  boostScale = 1;
 
   spotlightOn = false;
   spotlightIntensity = 0;
@@ -553,7 +555,7 @@ export class DiveController {
       az /= aLen;
     }
 
-    const thrust = input.boost ? 66 : 34;
+    const thrust = input.boost ? 66 * this.boostScale : 34;
     this.vel[0] += ax * thrust * safeDt;
     this.vel[1] += ay * thrust * safeDt;
     this.vel[2] += az * thrust * safeDt;

@@ -73,6 +73,9 @@ export type Collider = ColliderCylinder | ColliderBox | ColliderSphere;
 export type SchoolSpec = [number, number, number, number, number, number, number, number];
 export type MantaSpec = [number, number, number, number, number, number, number, number];
 
+/** Centre line of the molten vein in the rift: a point and a unit direction on the map. */
+export const VEIN = { x: -80, z: -251, dx: 0.94, dz: -0.341 } as const;
+
 export const DISTRICTS: ReadonlyArray<DistrictDef> = [
   {
     id: 'plaza',
@@ -88,7 +91,7 @@ export const DISTRICTS: ReadonlyArray<DistrictDef> = [
     y: 12,
     z: 0,
     radius: 74,
-    pose: [32, 9, 44, 0, 16, 0],
+    pose: [23, 8, 41, 0, 15, 0],
   },
   {
     id: 'canal',
@@ -136,14 +139,14 @@ export const DISTRICTS: ReadonlyArray<DistrictDef> = [
     y: -80,
     z: -245,
     radius: 90,
-    pose: [-54, -76, -252, -78, -90, -245],
+    pose: [-95, -77, -261, -74, -88, -238],
     maxY: -36,
   },
 ];
 
 export const CONDUITS: ReadonlyArray<ConduitDef> = [
   { id: 0, bit: 1, key: 'conduit_poseidon', x: 79, y: 0, z: -118, hue: 0.57, district: 'poseidon' },
-  { id: 1, bit: 2, key: 'conduit_amphitheater', x: 72, y: 0, z: 122, hue: 0.42, district: 'amphitheater' },
+  { id: 1, bit: 2, key: 'conduit_amphitheater', x: 57, y: 0, z: 100, hue: 0.42, district: 'amphitheater' },
   { id: 2, bit: 4, key: 'conduit_shipwreck', x: -136, y: 0, z: 128, hue: 0.14, district: 'shipwreck' },
   { id: 3, bit: 8, key: 'conduit_abyss', x: -78, y: -95, z: -245, hue: 0.71, district: 'abyss' },
 ];
@@ -156,7 +159,7 @@ export const STELAE: ReadonlyArray<SteleDef> = [
   { id: 4, key: 'stele_amphitheater', x: 40, y: 0, z: 96, yaw: 2.1, district: 'amphitheater' },
   { id: 5, key: 'stele_shipwreck', x: -84, y: 0, z: 108, yaw: -0.95, district: 'shipwreck' },
   { id: 6, key: 'stele_gardens', x: -82, y: 0, z: -48, yaw: 0.35, district: 'gardens' },
-  { id: 7, key: 'stele_abyss', x: -64, y: -95, z: -234, yaw: 2.6, district: 'abyss' },
+  { id: 7, key: 'stele_abyss', x: -64, y: -95, z: -252, yaw: -1.2, district: 'abyss' },
 ];
 
 export const SCHOOLS: ReadonlyArray<SchoolSpec> = [
@@ -170,23 +173,23 @@ export const SCHOOLS: ReadonlyArray<SchoolSpec> = [
 
 export const MANTAS: ReadonlyArray<MantaSpec> = [
   [0, 34, 0, 72, 0.055, 0, 1.5, 0],
-  [0, 27, 0, 108, -0.04, 2, 1.5, 0],
+  [0, 34, 0, 108, -0.04, 2, 1.5, 0],
   [-40, 30, 35, 28, 0.07, 0.8, 1.4, 0],
-  [60, 32, -40, 56, -0.05, 1, 1.5, 0],
+  [72, 33, -44, 48, -0.05, 1, 1.5, 0],
   [60, 22, 92, 30, 0.06, 1.5, 1.5, 0],
-  [20, 18, -10, 40, 0.09, 3, 1.5, 0],
-  [-78, -48, -240, 44, 0.045, 0.4, 1.8, 0],
-  [-92, -68, -252, 30, -0.06, 2.5, 1.5, 0],
+  [62, 21, 14, 30, 0.09, 3, 1.5, 0],
+  [-78, -46, -242, 22, 0.07, 0.4, 1.8, 0],
+  [-80, -68, -245, 16, -0.1, 2.5, 1.5, 0],
 ];
 
 export const TOUR_POSES: ReadonlyArray<readonly [number, number, number, number, number, number]> = [
-  [0, 15, 118, 0, 24, 0],
-  [32, 9, 44, 0, 16, 0],
-  [58, 17, -10, 62, 34, -90],
+  [0, 6.5, 113, 0, 14.5, 0],
+  [23, 8, 41, 0, 15, 0],
+  [49, 15, -31, 62, 27, -96],
   [-70, 13, 134, -98, 8, 98],
   [-70, 6, -45, -90, 4, -62],
-  [100, 48, 165, 40, -4, 88],
-  [-54, -76, -252, -78, -90, -245],
+  [78, 8.5, 128, 54, -5.5, 95],
+  [-95, -77, -261, -74, -88, -238],
   [0, 54, 138, 0, 28, 0],
 ];
 
@@ -198,14 +201,14 @@ export const FK: ReadonlyArray<number> = [
   26, 20, -13, 0, 20, 0,
   30, 34, -52, 57, 26, -100,
   112, 26, -62, 57, 22, -100,
-  104, 26, -38, 110, 10, 0,
-  106, 14, 60, 57, -4, 100,
-  66, 18, 124, 0, 10, 120,
-  -39, 19, 121, -113, 6, 113,
+  90, 29, -30, 104, 10, 10,
+  92, 19, 62, 62, -4, 104,
+  64, 27, 112, 0, 12, 96,
+  -38, 31, 106, -113, 6, 113,
   -61, 38, 89, -113, 8, 113,
   -79, 16, 38, -80, 3, -50,
-  -66, 42, -188, -76, -50, -245,
-  -54, -72, -252, -78, -90, -245,
+  -60, 36, -170, -80, -62, -246,
+  -94, -75, -260, -75, -88, -240,
   -84, 46, -186, 0, 22, 0,
 ];
 
