@@ -73,6 +73,9 @@ export type Collider = ColliderCylinder | ColliderBox | ColliderSphere;
 export type SchoolSpec = [number, number, number, number, number, number, number, number];
 export type MantaSpec = [number, number, number, number, number, number, number, number];
 
+/** Centre line of the molten vein in the rift: a point and a unit direction on the map. */
+export const VEIN = { x: -80, z: -251, dx: 0.94, dz: -0.341 } as const;
+
 export const DISTRICTS: ReadonlyArray<DistrictDef> = [
   {
     id: 'plaza',
@@ -143,7 +146,7 @@ export const DISTRICTS: ReadonlyArray<DistrictDef> = [
 
 export const CONDUITS: ReadonlyArray<ConduitDef> = [
   { id: 0, bit: 1, key: 'conduit_poseidon', x: 79, y: 0, z: -118, hue: 0.57, district: 'poseidon' },
-  { id: 1, bit: 2, key: 'conduit_amphitheater', x: 72, y: 0, z: 122, hue: 0.42, district: 'amphitheater' },
+  { id: 1, bit: 2, key: 'conduit_amphitheater', x: 57, y: 0, z: 100, hue: 0.42, district: 'amphitheater' },
   { id: 2, bit: 4, key: 'conduit_shipwreck', x: -136, y: 0, z: 128, hue: 0.14, district: 'shipwreck' },
   { id: 3, bit: 8, key: 'conduit_abyss', x: -78, y: -95, z: -245, hue: 0.71, district: 'abyss' },
 ];
@@ -180,12 +183,12 @@ export const MANTAS: ReadonlyArray<MantaSpec> = [
 ];
 
 export const TOUR_POSES: ReadonlyArray<readonly [number, number, number, number, number, number]> = [
-  [0, 15, 118, 0, 24, 0],
+  [0, 6.5, 113, 0, 14.5, 0],
   [23, 8, 41, 0, 15, 0],
   [58, 17, -10, 62, 34, -90],
   [-70, 13, 134, -98, 8, 98],
   [-70, 6, -45, -90, 4, -62],
-  [47, 11, 101, 74, 1, 125],
+  [78, 8.5, 128, 54, -5.5, 95],
   [-95, -77, -261, -74, -88, -238],
   [0, 54, 138, 0, 28, 0],
 ];

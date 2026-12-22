@@ -451,7 +451,7 @@ export class AtlantisEngine {
     const L = this.o.world.layout;
     const beat = 0.85 + 0.15 * Math.sin(t * (0.8 + 1.6 * awake));
     const w = 0.8 * awake;
-    list.push({ p: [0, 14.2, 0], r: 62, c: [(8 + 1.4 * awake) * beat * (1 - w * 0.6), (3.9 + 3.6 * awake) * beat, (1.3 + 8 * awake) * beat] });
+    list.push({ p: [0, 14.2, 0], r: 62, c: [(26 - 6 * awake) * beat * (1 - w * 0.6), (10.5 + 3 * awake) * beat, (2.4 + 17 * awake) * beat] });
     L.conduits.forEach((c, i) => {
       const a = v.conduits[i] ?? 0;
       const h = hueColor(c.hue);
@@ -496,7 +496,7 @@ export class AtlantisEngine {
       this.dyn.get(`ring${i}`)?.set(0, { asset: r[0], x: 0, y: 14.2, z: 0, s: r[1], pitch: r[2] + spin * 1.3, yaw: spin * 0.7, roll: r[3] + spin, hue: 0.8, grow: 0, glow: 1.2 + 1.5 * awake });
     });
     this.halos.begin();
-    this.halos.add(0, 14.2, 0, 26, [1 - 0.5 * awake, 0.6 + 0.2 * awake, 0.28 + 0.7 * awake], 0.22 + 0.25 * awake);
+    this.halos.add(0, 14.2, 0, 26, [1 - 0.5 * awake, 0.50 + 0.3 * awake, 0.16 + 0.82 * awake], (0.42 + 0.1 * awake) * (0.85 + 0.15 * Math.sin(t * (0.8 + 1.6 * awake))));
     const heart = this.dyn.get('heart');
     L.conduits.forEach((c, i) => {
       const a = v.conduits[i] ?? 0;

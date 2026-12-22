@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { COMMON, FS_TRI, TEXTURING } from './glsl';
 import type { MaterialKit } from './materials';
+import { VEIN } from '../world/landmarks';
 
 /* ------------------------------------------------------------------ seabed */
 const GROUND_VS = /* glsl */ `
@@ -77,7 +78,19 @@ void main() {
     N = normalize(mix(N, normalize(vec3(gn.x + p.n.x, gn.y, gn.z + p.n.z)), k));
   }
   alb = mix(alb, alb * vec3(0.40, 0.42, 0.52), smoothstep(-30.0, -80.0, vP.y));
-  Surf s = Surf(vP, N, alb, vec3(0.0), rough, 0.0, ao * g.w, 0.0);
+  // a vein of molten orichalcum splits the floor of the rift and climbs its wall
+  vec3 emi = vec3(0.0);
+  if (vP.y < -18.0 && r > 190.0) {
+    vec2 q = vP.xz - vec2(${VEIN.x.toFixed(1)}, ${VEIN.z.toFixed(1)});
+    float u = dot(q, vec2(${VEIN.dx}, ${VEIN.dz})), w = 0.85 * smoothstep(40.0, 18.0, abs(u)) * (1.0 - steep) * (0.45 + 0.9 * vnoise(vec3(u * 0.35, 4.0, 0.0)));
+    float d = abs(dot(q, vec2(${-VEIN.dz}, ${VEIN.dx})) + (vnoise(vec3(u * 0.13, 1.0, 0.0)) - 0.5) * 6.0 + (vnoise(vec3(vP.xz * 0.6, 2.0)) - 0.5) * 2.0);
+    float fork = abs(dot(q - vec2(4.0, 2.0), vec2(-0.86, 0.51)) + (vnoise(vec3(vP.xz * 0.28, 8.0)) - 0.5) * 6.0);
+    d = min(d, fork + 0.35 + 0.035 * abs(u));
+    float hot = sat((w - d) / (0.85 * w + 0.01)), skin = smoothstep(0.35, 0.65, vnoise(vec3(vP.xz * 1.9, uTime * 0.10)));
+    emi = (mix(vec3(0.9, 0.10, 0.01), vec3(6.5, 2.3, 0.35), hot * hot * (1.0 - 0.75 * skin)) * hot + vec3(0.30, 0.055, 0.006) * exp(-d * 0.55) * sat(w * 4.0)) * (0.85 + 0.15 * sin(uTime * 0.7 + u * 0.2));
+    alb *= 1.0 - 0.7 * exp(-d * 0.9) * sat(w * 4.0);
+  }
+  Surf s = Surf(vP, N, alb, emi, rough, 0.0, ao * g.w, 0.0);
   oCol = vec4(fog(shade(s), vP), 1.0);
 }`;
 
@@ -175,7 +188,7 @@ void main() {
     vec3 sky = mix(vec3(0.55, 0.85, 1.0), vec3(0.12, 0.42, 0.85), sat(t.y)) * 1.7;
     float s = max(dot(t, normalize(uSun * vec3(1.45, 1.0, 1.45))), 0.0);
     sky += vec3(1.0, 0.92, 0.75) * (pow(s, 1400.0) * 90.0 + pow(s, 90.0) * 3.2 + pow(s, 9.0) * 0.55);
-    c = mix(sky * (1.0 - uDark * 0.9), below, f);
+    c = mix(sky * (1.0 - uDark * 0.9), below, max(f, 1.0 - smoothstep(0.02, 0.42, ct)));   // the rim of the window melts into the reflection
   }
   oCol = vec4(fog(c, vP), 1.0);
 }`;
@@ -372,10 +385,15 @@ void main() {
     a += f;
   }
   float beat = 0.85 + 0.15 * sin(uTime * (0.8 + 1.6 * uAwake));
-  vec3 rim = mix(vec3(1.0, 0.55, 0.20), vec3(0.40, 0.95, 1.0), uAwake * 0.8) * pow(1.0 - nv, 2.6);
-  vec3 col = (vec3(0.42, 0.12, 0.025) * (0.4 + nv) + c * (1.5 + 1.6 * uAwake) + rim * 1.8) * beat * (1.0 + 1.0 * uAwake);
+  float heat = sat(a * 0.62), crust = smoothstep(0.30, 0.75, fb(n * 3.1 + uTime * 0.03));
+  // dark plates over molten metal; where the plates part the light is white hot
+  vec3 molten = mix(vec3(0.42, 0.035, 0.004), vec3(3.4, 0.62, 0.045), heat) + vec3(3.2, 1.7, 0.30) * pow(heat, 5.0);
+  molten *= mix(1.0, 0.30, crust * (1.0 - heat));
+  vec3 plasma = c * 3.4 + vec3(0.10, 0.42, 0.55);
+  vec3 rim = mix(vec3(1.9, 0.40, 0.04), vec3(0.8, 1.9, 2.0), uAwake * 0.8) * pow(1.0 - nv, 2.2);
+  vec3 col = (mix(molten, plasma, uAwake * 0.85) + rim) * beat * (1.0 + 0.8 * uAwake);
   col += waterCol(reflect(-V, n), vP.y) * pow(1.0 - nv, 4.0);
-  oCol = vec4(fog(col, vP), 1.0);
+  oCol = vec4(fog(col, mix(uCam, vP, 0.45)), 1.0);   // bright enough to carry through the water
 }`;
 export function plasmaCore(kit: MaterialKit, x: number, y: number, z: number, r: number): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 12), kit.make(CORE_VS, CORE_FS, { uniforms: { uBall: { value: new THREE.Vector4(x, y, z, r) } } }));

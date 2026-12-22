@@ -61,6 +61,26 @@ uniform float uLayer, uTile;
 uniform vec3 uTint;
 uniform vec4 uCover;           // algae, crust, sediment, roughness
 uniform sampler2DArray uRelief;
+#ifdef CRYSTAL
+#if HQ == 2
+#define CELLS 2
+#else
+#define CELLS 1
+#endif
+/** Nearest cell id and distance to the wall between the two nearest: flat planes, the way quartz breaks. */
+vec2 cells(vec3 p) {
+  vec3 b = floor(p - 0.5);
+  float d1 = 9.0, d2 = 9.0, id = 0.0;
+  for (int i = 0; i < 8; i++) {
+    vec3 c = b + vec3(i & 1, (i >> 1) & 1, i >> 2);
+    float h = h31(c + 0.5);
+    vec3 r = c + 0.5 + (vec3(h, fract(h * 57.31), fract(h * 113.7)) - 0.5) * 0.9 - p;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; id = h; } else d2 = min(d2, d);
+  }
+  return vec2(id * 91.0, sqrt(d2) - sqrt(d1));
+}
+#endif
 in vec3 vP, vO, vN, vON;
 in vec4 vC;
 in vec2 vUv;
@@ -97,8 +117,8 @@ void main() {
   float mt = vC.g;
   if (mt > 0.02) {
     Tex b = biplanar(vO, on, 6.0, 3.0);
-    float pat = sat(smoothstep(0.35, 0.75, b.h * 0.5 + (1.0 - ao) * 0.9 + macro * 0.45 - 0.12) * (1.0 - 0.75 * uAwake));
-    vec3 mc = mix(vec3(1.0, 0.54, 0.24) * (0.55 + 0.75 * b.c.r), vec3(0.10, 0.36, 0.30) * (0.6 + b.c.g), pat);
+    float pat = sat(smoothstep(0.38, 0.72, b.h * 0.42 + (1.0 - ao) * 0.95 + macro * 0.42 - 0.14) * (1.0 - 0.75 * uAwake));
+    vec3 mc = mix(vec3(1.0, 0.58, 0.22) * (0.75 + 0.75 * b.c.r), vec3(0.11, 0.31, 0.25) * (0.6 + b.c.g), pat);
     alb = mix(alb, mc, mt);
     n = normalize(mix(n, b.n, mt));
     rough = mix(rough, mix(0.26 + 0.22 * b.h, 0.85, pat), mt);
@@ -148,27 +168,32 @@ void main() {
   emi += hc * glyph * (1.7 + 2.6 * uAwake) * pulse * (0.35 + vI.w) * (1.0 - sed);
   #ifdef CRYSTAL
     float g = vC.b;
+    // the rock at the root catches the light of the stone it carries
+    vec3 at = vO - vI.x * vec3(37.0, 11.0, 23.0);
+    emi += (1.0 - g) * alb * hc * vI.w * 0.9 * exp(-dot(at, at) * 0.05);
     if (g > 0.05) {
       vec3 V = normalize(uCam - vP);
       float f = pow(1.0 - abs(dot(wn, V)), 2.2);
-      // look into the stone: three depths of haze and fracture planes, with the water shining through
-      vec3 rd = refract(-V, wn, 0.75);
-      vec3 thru = (waterCol(rd, vP.y) * (1.0 - uDark) + glowVol(vP + rd * 3.0)) * mix(vec3(1.0), hc, 0.7);
-      float milk = 0.0, crack = 0.0;
-      for (int i = 0; i < 3; i++) {
+      // look into the stone: broken planes at two depths, haze at the root, water shining through
+      vec3 rd = refract(-V, wn, 0.72);
+      vec3 pale = mix(hc, vec3(0.80, 0.94, 1.0), 0.42);
+      vec3 thru = (waterCol(rd, vP.y) * (1.0 - uDark) * 1.15 + glowVol(vP + rd * 3.0)) * mix(vec3(1.0), hc, 0.78);
+      float tall = max(vO.y - vI.x * 11.0, 0.0);
+      float root = exp(-tall * 0.45);
+      vec3 body = vec3(0.0);
+      for (int i = 0; i < CELLS; i++) {
         float k = float(i);
-        vec3 q = vO * 0.9 + rd * (0.5 + 1.2 * k);
-        float h = vnoise(q * vec3(1.1, 0.45, 1.1));
-        milk += h * (0.5 - 0.12 * k);
-        float pl = q.x * 1.7 + q.y * 0.9 - q.z * 1.3 + h * 2.2 + k * 1.9;
-        crack += smoothstep(0.07, 0.0, abs(fract(pl * 0.45) - 0.5)) * vnoise(q * 2.7 + k * 7.0) * (1.0 - 0.25 * k);
+        vec3 q = (vO + rd * (0.35 + 1.5 * k)) * vec3(1.0, 0.30, 1.0) * (0.66 - 0.26 * k);
+        vec2 cl = cells(q);
+        float face = 0.5 + 0.5 * dot(normalize(vec3(h11(cl.x), h11(cl.x + 3.1), h11(cl.x + 7.7)) - 0.5), -rd);
+        body += (hc * (0.10 + 0.85 * pow(face, 3.0)) + pale * 0.55 * smoothstep(0.93, 1.0, face) + pale * 0.16 * smoothstep(0.05, 0.0, cl.y)) * (1.0 - 0.35 * k);
       }
-      vec3 body = hc * (0.05 + 0.85 * milk * milk) + (hc * 1.3 + 0.18) * crack * 0.5 + mix(hc, vec3(0.75, 0.92, 1.0), 0.5) * f * 0.8;
+      body = body * (0.36 + 0.30 * f) * (0.55 + 0.45 * vnoise(vO * vec3(0.8, 0.3, 0.8))) + hc * root * 0.35 + pale * f * 0.7;
       alb = mix(alb, hc * 0.05, g);
       N = normalize(mix(N, wn, g));
       rough = mix(rough, 0.10, g);
       ao = mix(ao, 1.0, g * 0.7);
-      emi += g * (body * vI.w * (0.75 + 0.25 * pulse + 0.7 * uAwake) * 1.5 + thru * 0.6);
+      emi += g * (body * vI.w * (0.75 + 0.25 * pulse + 0.7 * uAwake) * 1.5 + thru * 0.55 * (1.0 - 0.6 * f));
     }
   #endif
   Surf s = Surf(vP, N, max(alb, 0.0), emi, clamp(rough, 0.08, 1.0), metal, ao, 0.0);
@@ -223,7 +248,7 @@ void pal(float k, out vec3 a, out vec3 b) {
   if (k < 0.5) { a = vec3(0.30, 0.17, 0.08); b = vec3(0.72, 0.55, 0.30); }
   else if (k < 1.5) { a = vec3(0.30, 0.09, 0.16); b = vec3(0.90, 0.38, 0.52); }
   else if (k < 2.5) { a = vec3(0.16, 0.10, 0.34); b = vec3(0.58, 0.48, 0.95); }
-  else if (k < 3.5) { a = vec3(0.10, 0.20, 0.08); b = vec3(0.42, 0.70, 0.28); }
+  else if (k < 3.5) { a = vec3(0.13, 0.15, 0.07); b = vec3(0.46, 0.54, 0.27); }
   else if (k < 4.5) { a = vec3(0.42, 0.14, 0.04); b = vec3(1.0, 0.52, 0.16); }
   else if (k < 5.5) { a = vec3(0.45, 0.28, 0.04); b = vec3(0.98, 0.78, 0.22); }
   else if (k < 6.5) { a = vec3(0.34, 0.03, 0.04); b = vec3(0.86, 0.13, 0.12); }
@@ -371,9 +396,10 @@ void fishSkin(int k, vec2 q, float fin, out vec3 c, out float rough, out float s
     c = mix(c, vec3(0.01, 0.012, 0.05), band(s, 0.17, 0.045) + band(s, 0.30, 0.05) * smoothstep(0.65, 0.3, h));
     c = mix(c, vec3(0.98, 0.70, 0.08), smoothstep(0.96, 0.99, s) * step(0.5, fin));
   } else if (k == 2) {                             // butterflyfish
-    c = mix(vec3(0.95, 0.80, 0.10), vec3(0.95, 0.93, 0.80), smoothstep(0.65, 0.25, s) * 0.7);
-    c = mix(c, vec3(0.02), band(s, 0.21, 0.045));
-    c *= 1.0 - 0.35 * smoothstep(0.75, 0.95, sin((s + h * 0.6) * 60.0)) * step(0.28, s);
+    c = mix(vec3(0.88, 0.62, 0.04), vec3(0.86, 0.87, 0.82), smoothstep(0.78, 0.55, s + (h - 0.5) * 0.35));
+    c = mix(c, vec3(0.02), band(s - (h - 0.5) * 0.10, 0.20, 0.060));
+    c *= 1.0 - 0.45 * smoothstep(0.55, 0.95, sin((s + abs(h - 0.5) * 0.9) * 44.0)) * smoothstep(0.27, 0.33, s) * step(fin, 0.5);
+    if (fin > 0.5) c = mix(c, vec3(0.90, 0.60, 0.03), 0.8);
     c = mix(c, vec3(0.02), band(length(q - vec2(0.80, 0.80)), 0.0, 0.07));
   } else if (k == 3) {                             // anthias
     c = mix(vec3(1.0, 0.36, 0.10), vec3(0.95, 0.22, 0.45), smoothstep(0.2, 0.8, h));
@@ -404,7 +430,7 @@ void main() {
     int k = int(uSpecies + 0.5);
     fishSkin(k, vUv, fin, alb, rough, shine);
     float sc = sin(vUv.x * 150.0) * sin(vUv.y * 74.0 + step(0.0, sin(vUv.x * 150.0)) * 1.57);
-    alb *= 0.90 + 0.12 * sc * (1.0 - fin);
+    alb *= 0.92 + 0.10 * sc * (1.0 - fin) * exp(-fwidth(vUv.x) * 90.0);
     alb *= 0.85 + 0.3 * vI.z;
     if (k == 6) emi = vec3(0.12, 0.75, 1.0) * vC.b * 2.4 * (0.6 + 0.4 * sin(uTime * 2.0 + vI.z * 20.0));
     if (fin > 0.5) { alb *= 0.75 + 0.35 * abs(sin(vUv.x * 160.0)); wrap = 0.7; }

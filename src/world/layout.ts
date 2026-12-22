@@ -1,6 +1,6 @@
 /** Where everything stands. Pure data: the renderer, the collision grid and the tests all read this. */
 import { PI, TAU, rr } from '../core/math';
-import { CONDUITS, type Collider, STELAE } from './landmarks';
+import { CONDUITS, type Collider, STELAE, VEIN } from './landmarks';
 import { ABYSS, AMPH, POS, SHIP, terrainHeight } from './terrain';
 
 export interface Item {
@@ -107,7 +107,7 @@ export function buildLayout(): Layout {
   };
 
   /** Stand a thing square on a slope: which way it leans and how far. */
-  const lean = (x: number, z: number, most = 1.35): { yaw: number; pitch: number } => {
+  const lean = (x: number, z: number, most = 0.8): { yaw: number; pitch: number } => {
     const gx = (terrainHeight(x + 1, z) - terrainHeight(x - 1, z)) / 2;
     const gz = (terrainHeight(x, z + 1) - terrainHeight(x, z - 1)) / 2;
     return { yaw: Math.atan2(-gx, -gz), pitch: Math.min(most, Math.atan(Math.hypot(gx, gz)) * 0.92) };
@@ -317,7 +317,8 @@ export function buildLayout(): Layout {
     const hx = 88;
     const hz = -70;
     const hy = terrainHeight(hx, hz);
-    add('poseidon_head', hx, hy - 1.6, hz, -0.75, 1.05, { pitch: -0.50, roll: 0.34, grow: 0.55 });
+    add('poseidon_head', hx, hy - 1.3, hz, -0.52, 1.05, { pitch: -0.42, roll: 0.30, grow: 0.1 });
+    light(hx - 5, hy + 5, hz + 8, 0.80, 1.5, 17);
     sph(hx - 1, hy + 3.6, hz + 1, 5.0);
     claim(hx, hz, 7);
     const ty = foot(34, -114, 0.6, 16, 2)[1];
@@ -365,6 +366,11 @@ export function buildLayout(): Layout {
     const loc = (lx: number, lz: number): [number, number] => [sx + Math.cos(yaw) * lx + Math.sin(yaw) * lz, sz - Math.sin(yaw) * lx + Math.cos(yaw) * lz];
     const m = loc(4, 15);
     add('mast', m[0], foot(m[0], m[1], yaw, 11, 2)[1] - 0.3, m[1], yaw + 0.28, 1, { grow: 0.7 });
+    // the second mast still stands, leaning, with nobody left to climb it
+    const up = loc(-3.4, 0.3);
+    add('mast', up[0], y + 9.5, up[1], yaw, 1, { roll: 1.40, pitch: 0.10, grow: 0.55 });
+    cyl(up[0], y, y + 20, up[1], 0.6);
+    light(sx, y + 6, sz, 0.76, 1.5, 26);
     const an = loc(23, -9);
     add('anchor', an[0], terrainHeight(an[0], an[1]) + 0.5, an[1], yaw + 1.1, 1.25, { roll: 1.05, grow: 0.8 });
     const ch = loc(-4.5, -9);
@@ -432,9 +438,15 @@ export function buildLayout(): Layout {
     add('crystal_spire', x, y - 0.5 * s, z, rr(serial, 7) * 6, s, { hue, glow: 0.9, grow: 0.5 });
     cyl(x, y - 2, y + 14.5 * s, z, 2.3 * s);
     light(x, y + 7 * s, z, hue, power * s, 26 + 13 * s);
+    for (let k = 0; k < 6; k++) { // broken rock at the root, so the stone grows out of the ground
+      const a = k * 1.047 + rr(serial, 5);
+      const bx = x + Math.cos(a) * 2.5 * s;
+      const bz = z + Math.sin(a) * 2.5 * s;
+      add(['rock_a', 'rock_b', 'rock_c'][k % 3], bx, terrainHeight(bx, bz) - 0.35 * s, bz, k * 2, (0.75 + 0.5 * rr(serial, 6)) * s, { grow: 0.8 });
+    }
     claim(x, z, 6 * s);
   };
-  for (const [x, z, s, h] of [[104, -36, 1.7, 0.44], [-104, 40, 1.5, 0.36], [-38, -112, 1.6, 0.45], [30, 146, 1.2, 0.40], [134, 60, 1.9, 0.30], [-142, -34, 1.6, 0.46], [-26, 128, 1.3, 0.34], [122, -96, 1.5, 0.72], [-122, -100, 1.9, 0.42], [96, 30, 1.0, 0.47], [-98, 88, 1.1, 0.74], [18, -146, 1.35, 0.32]] as const) spire(x, z, s, h, 1.15);
+  for (const [x, z, s, h] of [[104, -36, 1.7, 0.44], [-104, 40, 1.5, 0.36], [-38, -112, 1.6, 0.45], [30, 146, 1.2, 0.40], [134, 60, 1.9, 0.30], [-142, -34, 1.6, 0.46], [-26, 128, 1.3, 0.34], [122, -96, 1.5, 0.72], [-122, -100, 1.9, 0.42], [96, 30, 1.0, 0.47], [-76, 70, 1.1, 0.74], [18, -146, 1.35, 0.32]] as const) spire(x, z, s, h, 1.15);
   for (let i = 0, n = 0; i < 400 && n < 46; i++) {
     const a = rr(i, 101) * TAU;
     const r = 58 + 128 * Math.sqrt(rr(i, 102));
@@ -511,7 +523,7 @@ export function buildLayout(): Layout {
 
   /* ------------------------------------------------------------ reefs */
   const CORALS: [string, number, number, number[]][] = [
-    ['coral_stag', 1.0, 1.7, [1, 4, 2, 9, 5]], ['coral_antler', 0.9, 1.6, [4, 0, 2]], ['coral_table', 0.8, 1.9, [0, 2, 3, 1]], ['coral_brain', 0.5, 1.5, [3, 5, 0]],
+    ['coral_stag', 1.0, 1.7, [1, 4, 2, 9, 5]], ['coral_antler', 0.9, 1.6, [4, 0, 2]], ['coral_table', 0.8, 1.9, [0, 2, 3, 1]], ['coral_brain', 0.5, 1.5, [0, 5, 1]],
     ['coral_fan', 1.0, 2.1, [6, 2, 1, 5]], ['coral_tube', 0.8, 1.5, [2, 5, 6, 9]], ['coral_finger', 0.7, 1.4, [5, 1, 3]], ['coral_plate', 0.9, 1.8, [4, 1, 3, 0]],
   ];
   let ci = 0;
@@ -576,11 +588,11 @@ export function buildLayout(): Layout {
     const cx = Math.cos(a) * r;
     const cz = Math.sin(a) * r;
     for (let j = 0; j < 30; j++) {
-      const q = 5.8 * Math.sqrt((j + rr(j, p)) / 30);
+      const q = (2.6 + 2.6 * rr(p, 183)) * Math.sqrt((j + rr(j, p)) / 30);
       const x = cx + Math.cos(j * 2.4 + p) * q;
       const z = cz + Math.sin(j * 2.4 + p) * q;
       if (onAvenue(x, z, 5) || Math.hypot(x - AMPH[0], z - AMPH[1]) < 36 || Math.hypot(x, z) < 49) continue;
-      add('seagrass', x, terrainHeight(x, z) - 0.04, z, rr(j, p + 7) * 6, 0.8 + 0.8 * rr(j, p + 8), { hue: 7 });
+      add('seagrass', x, terrainHeight(x, z) - 0.04, z, rr(j, p + 7) * 6, (0.55 + 1.15 * rr(j, p + 8)) * (1.15 - 0.09 * q), { hue: 7 });
     }
   }
 
@@ -592,8 +604,8 @@ export function buildLayout(): Layout {
       const r = 17 + 4.6 * k * 0.75;
       const x = ax + Math.cos(a) * r;
       const z = az + Math.sin(a) * r;
-      const y = terrainHeight(x, z);
-      if (y > -78) continue;
+      const [y, top] = foot(x, z, 0, 2, 2);
+      if (y > -78 || top - y > 2.5) continue;
       const s = 0.7 + 0.5 * rr(k, 191);
       add(k % 2 ? 'smoker_a' : 'smoker_b', x, y - 0.4, z, k, s, { hue: 0.08, glow: 1.6, grow: 0.1 });
       cyl(x, y - 1, y + 9.5 * s, z, 1.7 * s);
@@ -609,10 +621,16 @@ export function buildLayout(): Layout {
       const s = 1.2 + 2.6 * rr(k, 193) ** 2;
       const hue = [0.42, 0.52, 0.72, 0.80][k % 4];
       const q = lean(x, z);
-      add(k % 2 ? 'crystal_a' : 'crystal_b', x, y - 0.1, z, q.yaw, s, { hue, glow: 1.3, grow: 0, pitch: q.pitch, roll: (rr(k, 194) - 0.5) * 0.3 });
+      const sink = 0.16 * s;
+      add(k % 2 || q.pitch > 0.35 ? 'crystal_a' : 'crystal_b', x - Math.sin(q.yaw) * Math.sin(q.pitch) * sink, y - Math.cos(q.pitch) * sink, z - Math.cos(q.yaw) * Math.sin(q.pitch) * sink, q.yaw, s, { hue, glow: 1.3, grow: 0, pitch: q.pitch, roll: (rr(k, 194) - 0.5) * 0.3 });
       const up = Math.cos(q.pitch) * 1.8 * s;
       const out = Math.sin(q.pitch) * 1.8 * s;
       light(x + Math.sin(q.yaw) * out, y + up, z + Math.cos(q.yaw) * out, hue, 0.9 * s, 22);
+    }
+    for (let u = -36; u <= 36; u += 8) {
+      const x = VEIN.x + VEIN.dx * u;
+      const z = VEIN.z + VEIN.dz * u;
+      light(x, terrainHeight(x, z) + 2.2, z, 0.125, 2.1 * (1 - Math.abs(u) / 60), 26);
     }
     const kx = -106;
     const kz = -228;
@@ -620,8 +638,8 @@ export function buildLayout(): Layout {
     for (let k = 0; k < 16; k++) {
       const x = ax + (rr(k, 195) - 0.5) * 90;
       const z = az + (rr(k, 196) - 0.5) * 60;
-      const y = terrainHeight(x, z);
-      if (y > -80 || Math.hypot(x - ax, z - az) < 11) continue;
+      const [y, top] = foot(x, z, 0, 2, 2);
+      if (y > -80 || top - y > 3 || Math.hypot(x - ax, z - az) < 11) continue;
       add(['rock_a', 'rock_b', 'rock_c'][k % 3], x, y - 0.3, z, k, 1.2 + 1.6 * rr(k, 197), { grow: 0 });
     }
   }
@@ -684,7 +702,7 @@ export function buildLayout(): Layout {
   const K: RelicKind[] = ['amphora', 'mask', 'medallion'];
   const R: [number, number, number][] = [ // x, height above ground (or absolute when > 30), z
     [0, 7.4, -11], [0, 1.6, 44], [-33, 1.4, 33], [30, 1.4, -33], [54, 14.6, 8], [-26, 2.2, 63.0], [63, 3.0, 26], [-63, 3.0, -26], [26, 3.0, -63], [85, 3.4, 85],
-    [-85, 1.2, 6], [64.5, 1.2, -55.5], [57, 10.6, -91], [88, 11.4, -70], [44, 3.2, -118], [57, 1.4, 100], [57, 10.2, 131], [36, 4.0, 118], [-113, 3.0, 113], [-128, 2.0, 105],
+    [-85, 1.2, 6], [64.5, 1.2, -55.5], [57, 10.6, -91], [88, 11.4, -70], [44, 3.2, -118], [72, 7.4, 122], [57, 10.2, 131], [36, 4.0, 118], [-113, 3.0, 113], [-128, 2.0, 105],
     [-104, 9.5, 132], [-84, 1.4, -62], [-104, 1.4, -44], [-70, 1.6, -76], [-52, 9, -186], [-54, 50, -30], [124, 52.4, 8], [-66, 1.8, -252], [-100, 3.4, -230], [-88, 1.6, -262],
   ];
   const relics = R.map(([x, h, z], id) => ({ id, kind: K[id % 3], x, y: h > 30 ? h : terrainHeight(x, z) + h, z }));

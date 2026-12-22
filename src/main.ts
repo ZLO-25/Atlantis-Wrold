@@ -274,7 +274,7 @@ async function bootstrap(): Promise<void> {
 
   /* ---------------------------------------------------------------- game */
   const L = world.layout;
-  const diver = new DiveController(L.colliders, [0, 15, 118], 0, 0.02);
+  const diver = new DiveController(L.colliders, [0, 6.5, 113], 0, 0.06);
   if (flags.pose !== undefined) diver.snapToPose(flags.pose);
   const quest = new QuestStateMachine();
   const wild = new Wildlife(new SpatialColliderGrid(L.colliders));

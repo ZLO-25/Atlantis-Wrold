@@ -289,18 +289,19 @@ def kelp(P):
                     g.merge(tubes([(np.stack([np.cos(a) * .34 * tt, np.sin(a) * .34 * tt, .22 * (1 - tt) ** 2 - .03], 1), .028 * (1 - .4 * tt))], 5))
             for k in range(blades):
                 f = (k + .8) / blades
-                z = h * (.05 + .95 * f)
-                a = k * 2.39996
-                L = (1.15 + .6 * np.sin(f * np.pi)) * rng.uniform(.8, 1.2)
+                z = h * np.clip(.05 + .95 * f + rng.normal(0, .35 / blades), .03, 1)
+                a = k * 2.39996 + rng.normal(0, .5)
+                L = (1.0 + .7 * np.sin(f * np.pi)) * rng.choice([.45, .8, 1.0, 1.25, 1.5]) * rng.uniform(.85, 1.15)
+                lift, droop = rng.uniform(.05, 1.0), rng.uniform(.5, 2.1)      # some blades reach up, most hang
                 W = .13 * rng.uniform(.8, 1.2) * (1 if lod < 2 else 1.5)
                 o = cx(np.array(z))
-                d = np.array([np.cos(a), np.sin(a), .35])
+                d = np.array([np.cos(a), np.sin(a), lift])
                 sd = np.array([-np.sin(a), np.cos(a), 0])
                 u, v = np.linspace(0, 1, nu), np.linspace(-1, 1, nv)
                 U, Vv = np.meshgrid(u, v, indexing='ij')
                 w = W * np.sin(np.pi * np.clip(U * .93 + .07, 0, 1)) ** .7
                 ruff = .035 * np.sin(U * 26 + k) * np.abs(Vv) ** 2
-                pp = o + d * (U * L + .06)[..., None] * (1, 1, 1) + sd * (Vv * w)[..., None] + np.array([0, 0, 1.0]) * (-.75 * U ** 2 * L * .55 + ruff + .05 * (1 - Vv ** 2))[..., None]
+                pp = o + d * (U * L + .06)[..., None] * (1, 1, 1) + sd * (Vv * w)[..., None] + np.array([0, 0, 1.0]) * (-.42 * droop * U ** 2 * L + ruff + .05 * (1 - Vv ** 2))[..., None]
                 g.add(pp.reshape(-1, 3), grid_faces(nu, nv), uv=np.stack([U.ravel(), (Vv.ravel() + 1) / 2], 1)[grid_faces(nu, nv)])
                 if lod == 0:
                     b = lathe([(.002, 0), (.028, .02), (.045, .07), (.030, .13), (.010, .16)], 6, flip=False)

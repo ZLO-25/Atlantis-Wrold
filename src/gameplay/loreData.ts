@@ -243,8 +243,8 @@ export const CONDUIT_LORE: ReadonlyArray<ConduitLore> = [
       en: 'Resonance / 共鳴',
     },
     directionHint: {
-      'zh-TW': '東南下沉劇場高臺 (72, 122)',
-      en: 'Southeast Theater Rim (72, 122)',
+      'zh-TW': '東南下沉劇場舞台 (57, 100)',
+      en: 'Southeast Theater Stage (57, 100)',
     },
     description: {
       'zh-TW': '它只認得音樂。在劇場舞台聽五根水晶唱歌，再照順序敲回去，一共三段。',
