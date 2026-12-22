@@ -58,6 +58,7 @@ export class FishSchools {
 
   constructor(lib: AssetLibrary, kit: MaterialKit, scene: THREE.Object3D, readonly schools: ReadonlyArray<SchoolDef>) {
     this.heads = schools.map(() => ({ p: [0, 0, 0], f: [0, 0, 1], r: [1, 0, 0] }));
+    schools.forEach((_, i) => this.lead(i, 0));
     SPECIES.forEach((name, sp) => {
       const ids = schools.map((s, i) => (s.species === name ? i : -1)).filter((i) => i >= 0);
       const n = ids.reduce((s, i) => s + schools[i].n, 0);
@@ -83,7 +84,7 @@ export class FishSchools {
           set.school[k] = i;
           this.target(set, k, 0);
           set.pos.set(TMP, k * 3);
-          set.vel.set([0, 0, 1], k * 3);
+          set.vel.set(this.heads[i].f, k * 3);
         }
       }
       const mat = kit.fish(sp, LENGTH[name]);

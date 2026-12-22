@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../core/math';
 import { BESTIARY } from '../gameplay/bestiary';
 import { AIR_SECONDS, ALTAR_HOLD, Expedition, type GameEvent, RACE_SECONDS, SPECIES_IDS, type Tick } from '../gameplay/expedition';
-import { DiveController, SpatialColliderGrid } from '../gameplay/physics';
+import { DiveController, SpatialColliderGrid, computeMantaWorldPos, getTourCamera } from '../gameplay/physics';
 import { QuestStateMachine } from '../gameplay/questState';
 import { SHARKS, Wildlife, noticeRadius } from '../gameplay/wildlife';
 import { GAME_TEXT } from '../i18n/gameText';
 import { GLOW_RES, GROUND_RES, bakeWorld } from '../world/bake';
+import { DISTRICTS, MANTAS, TOUR_DURATION_SEC, TOUR_POSES } from '../world/landmarks';
 import { terrainHeight } from '../world/terrain';
 
 const world = bakeWorld();
@@ -85,6 +86,18 @@ describe('world bundle', () => {
         expect(gap(p, q), `leg ${i} at ${p.map(Math.round)}`).toBeLessThan(0.01);
       }
     }
+  });
+
+  it('keeps the film camera and every warp point out of the stone', () => {
+    const push = (p: readonly number[], r: number): number => {
+      const q: Vec3 = [p[0], p[1], p[2]];
+      grid.resolvePlayerCollisions(q, [0, 0, 0], r);
+      return gap(q, [p[0], p[1], p[2]]);
+    };
+    for (let t = 0; t <= TOUR_DURATION_SEC; t += 0.1) expect(push(getTourCamera(t).pos, 1.6), `tour at ${t.toFixed(1)} s`).toBeLessThan(0.01);
+    for (const d of DISTRICTS) expect(push(d.pose, 1.6), d.id).toBeLessThan(0.01);
+    for (const p of TOUR_POSES) expect(push(p, 1.6)).toBeLessThan(0.01);
+    for (let i = 0; i < MANTAS.length; i++) for (let t = 0; t < 200; t += 0.5) expect(push(computeMantaWorldPos(i, t), 1.5), `manta ${i} at ${t} s`).toBeLessThan(0.05);
   });
 
   it('keeps an air vent within one tank of everywhere the game sends you', () => {

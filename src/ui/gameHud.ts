@@ -2,7 +2,7 @@
 import { cl } from '../core/math';
 import { BESTIARY } from '../gameplay/bestiary';
 import type { Expedition, Objective, SpeciesId } from '../gameplay/expedition';
-import { GAME_TEXT, type GameText } from '../i18n/gameText';
+import { GAME_TEXT, type GameText, forTouch } from '../i18n/gameText';
 import type { Locale } from '../i18n/locales';
 
 export interface CameraFrame {
@@ -46,7 +46,7 @@ export class GameHud {
   private readonly echoes: { e: HTMLElement; d: HTMLElement }[] = [];
   private controlsLeft = 0;
 
-  constructor(parent: HTMLElement, private locale: Locale, onSwitch: () => void) {
+  constructor(parent: HTMLElement, private locale: Locale, private readonly touch: boolean, onSwitch: () => void) {
     this.text = GAME_TEXT[locale];
     this.root = el('game-hud', parent);
     const card = el('goal-card glass-panel', this.root);
@@ -91,7 +91,7 @@ export class GameHud {
   applyLocale(locale: Locale): void {
     this.locale = locale;
     this.text = GAME_TEXT[locale];
-    this.switchBtn.textContent = this.text.switchHint;
+    this.switchBtn.textContent = this.say(this.text.switchHint);
     this.controls.innerHTML = '';
     const h = el('controls-title', this.controls);
     h.textContent = this.text.controlsTitle;
@@ -100,6 +100,10 @@ export class GameHud {
       el('controls-key mono', g, 'kbd').textContent = k;
       el('controls-what', g, 'span').textContent = v;
     }
+  }
+
+  private say(s: string): string {
+    return this.touch ? forTouch(s, this.locale) : s;
   }
 
   /** Show the key list again for a while. */
@@ -116,7 +120,7 @@ export class GameHud {
     const k = h / 2 / cam.tanHalfFov;
     let x = dot(cam.right) * k;
     let y = -dot(cam.up) * k;
-    const lim = [w / 2 - 54, h / 2 - 118];
+    const lim = [w / 2 - (w > 900 ? 150 : 40), h / 2 - (h > 520 ? 118 : 60)];
     if (z > 0.1) {
       x /= z;
       y /= z;
@@ -143,7 +147,6 @@ export class GameHud {
     goal: Objective;
     cam: CameraFrame;
     speciesInView: SpeciesId | null;
-    touch: boolean;
     /** Seconds left of the relic echo after a sonar pulse. */
     ping: number;
   }): void {
@@ -151,7 +154,7 @@ export class GameHud {
     const T = this.text;
     const o = T.objective[goal.id];
     put(this.title, o.title);
-    put(this.hint, o.hint);
+    put(this.hint, this.say(o.hint));
     const steps = goal.total > 1 ? '◆'.repeat(goal.done) + '◇'.repeat(Math.max(0, goal.total - goal.done)) : '';
     put(this.bar, steps);
     put(this.counts, `${T.relics} ${game.relics.size}/30 · ${T.species} ${game.scans.size}/14`);
@@ -189,12 +192,12 @@ export class GameHud {
     if (hold > 0) this.ring.style.strokeDashoffset = String(163.4 * (1 - cl(hold, 0, 1)));
     const s = q.speciesInView;
     this.species.classList.toggle('is-on', s !== null);
-    if (s) put(this.species, game.scans.has(s) ? T.scanKnown(BESTIARY[s].name[this.locale]) : T.scanHint(BESTIARY[s].name[this.locale]));
+    if (s) put(this.species, this.say(game.scans.has(s) ? T.scanKnown(BESTIARY[s].name[this.locale]) : T.scanHint(BESTIARY[s].name[this.locale])));
 
     this.timer.classList.toggle('is-on', game.hoop >= 0);
 
     this.controlsLeft -= q.dt;
-    this.controls.classList.toggle('is-on', this.controlsLeft > 0 && !q.touch);
+    this.controls.classList.toggle('is-on', this.controlsLeft > 0 && !this.touch);
   }
 
   setVisible(on: boolean): void {

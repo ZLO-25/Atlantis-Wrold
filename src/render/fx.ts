@@ -99,11 +99,12 @@ ${COMMON}
 in vec2 vQ;
 flat in float vK;
 in vec3 vP;
+uniform vec3 uTint;
 out vec4 oCol;
 void main() {
   float x = abs(vQ.x), core = exp(-x * x * 26.0), wide = pow(1.0 - x, 2.0) * 0.28;
   float dust = 0.65 + 0.7 * vnoise(vec3(vQ.x * 2.0, vQ.y * 0.9 - uTime * 1.4, uTime * 0.3));
-  vec3 c = vec3(1.0, 0.90, 0.62) * (core * 1.6 + wide) * dust * vK;
+  vec3 c = uTint * (core * 1.6 + wide) * dust * vK;
   oCol = vec4(c * exp(-SIGMA * distance(vP, uCam) * 0.8), 0.0);
 }`;
 
@@ -111,13 +112,13 @@ export class Beams {
   private readonly a: THREE.InstancedBufferAttribute;
   private readonly b: THREE.InstancedBufferAttribute;
   private readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.RawShaderMaterial>;
-  constructor(kit: MaterialKit, scene: THREE.Object3D, private readonly max = 8) {
+  constructor(kit: MaterialKit, scene: THREE.Object3D, private readonly max = 8, tint: readonly [number, number, number] = [1.0, 0.90, 0.62]) {
     const g = quad();
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
     g.setAttribute('iA', this.a);
     g.setAttribute('iB', this.b);
-    const m = additive(kit.make(BEAM_VS, BEAM_FS, { transparent: true, side: THREE.DoubleSide }));
+    const m = additive(kit.make(BEAM_VS, BEAM_FS, { transparent: true, side: THREE.DoubleSide, uniforms: { uTint: { value: new THREE.Vector3(...tint) } } }));
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 25;
@@ -126,7 +127,7 @@ export class Beams {
   set(points: ReadonlyArray<readonly [number, number, number]>, radius: number, power: number): void {
     const n = Math.min(this.max, points.length - 1);
     for (let i = 0; i < n; i++) {
-      this.a.setXYZW(i, points[i][0], points[i][1], points[i][2], i === 0 ? radius * 1.8 : radius);
+      this.a.setXYZW(i, points[i][0], points[i][1], points[i][2], i === 0 && points.length < 9 ? radius * 1.8 : radius);
       this.b.setXYZW(i, points[i + 1][0], points[i + 1][1], points[i + 1][2], power);
     }
     this.mesh.geometry.instanceCount = Math.max(0, n);

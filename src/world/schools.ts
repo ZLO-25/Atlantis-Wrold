@@ -4,6 +4,11 @@ import type { SchoolDef } from '../render/fauna';
 const s = (species: string, n: number, c: [number, number, number], r: number, dy: number, w: number, ph: number, ext: [number, number, number], speed: number, swirl = 0): SchoolDef => ({ species: `fish_${species}`, n, c, r, dy, w, ph, ext, speed, swirl });
 
 export const FISH_SCHOOLS: ReadonlyArray<SchoolDef> = [
+  // a welcome over the south avenue, right in front of a new diver
+  s('sardine', 300, [-9, 19, 92], 11, 2, 0.08, 1.0, [6, 2.6, 4], 2.4),
+  s('butterfly', 22, [7, 7.5, 104], 6, 0.8, 0.09, 0.5, [4, 1.2, 3], 1.1),
+  s('tang', 44, [-6, 6, 98], 8, 0.8, 0.1, 2.0, [4, 1.1, 2.4], 1.6),
+  s('anthias', 90, [13, 4.5, 100], 4, 0.4, 0.1, 0, [4, 1.4, 5], 1.2),
   s('sardine', 620, [20, 24, 74], 16, 3, 0.05, 0.4, [6.5, 6, 6.5], 2.6, 1),
   s('sardine', 380, [-100, 15, 92], 26, 3, 0.09, 1.2, [9, 2.6, 4], 2.8),
   s('jack', 150, [0, 33, 0], 6, 2, 0.05, 0, [25, 5, 25], 3.4, 1),

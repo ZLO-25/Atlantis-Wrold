@@ -10,7 +10,7 @@ import { CONDUIT_LORE, STELE_LORE } from './gameplay/loreData';
 import { DiveController, SpatialColliderGrid, findNearestManta, getTourCamera } from './gameplay/physics';
 import { QUEST_STORAGE_KEY, QuestStateMachine } from './gameplay/questState';
 import { Wildlife } from './gameplay/wildlife';
-import { GAME_TEXT, type GameText } from './i18n/gameText';
+import { GAME_TEXT, type GameText, forTouch } from './i18n/gameText';
 import { LOCALES, type Locale, type LocaleDict, getSavedLocale, saveLocale } from './i18n/locales';
 import { AtlantisEngine, EngineInitError, FOV_RAD, type GameView, type QualityTier, type RenderFrameParams } from './render/engine';
 import { Bench } from './ui/bench';
@@ -115,10 +115,12 @@ async function loadWorld(): Promise<WorldBundle> {
 }
 
 /** Title camera: a slow orbit above the rooftops. */
-function titleCamera(t: number): { pos: Vec3; fwd: Vec3; right: Vec3; up: Vec3 } {
-  const a = t * 0.035 + 0.35;
-  const pos: Vec3 = [Math.sin(a) * 84, 27 + Math.sin(t * 0.08) * 3, Math.cos(a) * 84];
-  const fwd = nrmz([-pos[0], 19 - pos[1], -pos[2]]);
+function titleCamera(t: number, wide: boolean): { pos: Vec3; fwd: Vec3; right: Vec3; up: Vec3 } {
+  const a = t * 0.03 + 0.2;
+  const pos: Vec3 = [Math.sin(a) * 88, 24 + Math.sin(t * 0.08) * 3, Math.cos(a) * 88];
+  // the words sit on the left, so the dome goes to the right of the picture
+  const b = Math.atan2(-pos[0], -pos[2]) + (wide ? 0.3 : 0);
+  const fwd = nrmz([Math.sin(b), wide ? 0.0 : 0.12, Math.cos(b)]);
   const right = nrmz(crossv(fwd, [0, 1, 0]));
   return { pos, fwd, right, up: nrmz(crossv(right, fwd)) };
 }
@@ -149,6 +151,9 @@ async function bootstrap(): Promise<void> {
   let locale: Locale = flags.lang ?? getSavedLocale();
   let dict: LocaleDict = LOCALES[locale];
 
+  // a laptop with a touch screen still gets the mouse layout
+  const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  document.body.classList.toggle('is-touch', touch);
   const canvas = getEl<HTMLCanvasElement>('c');
   const titleOverlay = getEl('title-overlay');
   const titleLangBtn = getEl<HTMLButtonElement>('title-lang-btn');
@@ -179,7 +184,7 @@ async function bootstrap(): Promise<void> {
     btnTour.textContent = dict.btnTour;
     btnSettings.textContent = dict.btnSettings;
     titleLangBtn.textContent = dict.langToggleShort;
-    getEl('title-footer-hint').textContent = dict.controlsQuickHint;
+    getEl('title-footer-hint').textContent = touch ? T.touchHint : dict.controlsQuickHint;
     recoveryBanner.textContent = dict.recoveryBanner;
     getEl('loading-phase').textContent = dict[`phase_${phase}`];
     getEl('loading-pct').textContent = `${Math.round(pct)}%`;
@@ -287,7 +292,6 @@ async function bootstrap(): Promise<void> {
   let shake = 0;
   let speciesInView: SpeciesId | null = null;
   let frameNo = 0;
-  const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
   const keys = new Set<string>();
   const joy = { fwd: 0, strafe: 0, ascend: 0, boost: false, use: false, scan: false };
@@ -364,7 +368,7 @@ async function bootstrap(): Promise<void> {
 
   const onEvent = (e: GameEvent): void => {
     const T = GAME_TEXT[locale].toast;
-    const say = (t: readonly [string, string], gold = false): void => hud.pushToast(t[0], t[1], gold);
+    const say = (t: readonly [string, string], gold = false): void => hud.pushToast(t[0], touch ? forTouch(t[1], locale) : t[1], gold);
     switch (e.type) {
       case 'mirror': sound.playMirror(e.aligned); break;
       case 'note': sound.playNote(e.id, e.ok); break;
@@ -493,7 +497,7 @@ async function bootstrap(): Promise<void> {
     },
     onTouchLookDelta: (dx, dy) => diver.addLookDelta(dx * 0.004 * sensitivity, -dy * 0.004 * sensitivity),
   });
-  gameHud = new GameHud(hudRoot, locale, () => void game.nextObjective(diver.pos));
+  gameHud = new GameHud(hudRoot, locale, touch, () => void game.nextObjective(diver.pos));
 
   modals = new ModalController(getEl('modal-backdrop'), locale, dict, {
     onClose: () => undefined,
@@ -541,7 +545,7 @@ async function bootstrap(): Promise<void> {
   interface Cam { pos: Vec3; fwd: Vec3; right: Vec3; up: Vec3; fovScale: number }
   const camera = (): Cam => {
     if (appMode === 'tour') return { ...getTourCamera(tourTime), fovScale: 1 };
-    if (appMode === 'title') return { ...titleCamera(simTime), fovScale: 1 };
+    if (appMode === 'title') return { ...titleCamera(simTime, canvas.width > canvas.height), fovScale: 1 };
     const b = diver.getCameraBasis(simTime);
     if (shake > 0) {
       const k = shake * shake * 0.35;
@@ -558,7 +562,7 @@ async function bootstrap(): Promise<void> {
       mirrorYaw: game.mirrorYaw,
       beam: Math.hypot(cam.pos[0] - 74, cam.pos[2] + 98) < 170 ? game.beam : [],
       notes: game.notes,
-      hoop: game.hoop,
+      hoop: game.hoop >= 0 || quest.isConduitAwakened(2) ? game.hoop : 0,
       relicTaken: L.relics.map((r) => game.relics.has(r.id)),
       dark: ss(-16, -58, cam.pos[1]) * (1 - 0.35 * p.astrolabeAwakeT),
       hurt: appMode === 'explore' ? game.hurt : 0,
@@ -685,13 +689,13 @@ async function bootstrap(): Promise<void> {
         if (p?.kind === 'race') gameHud.setTimer((p.value ?? 0).toFixed(1));
       }
       hud.update({
-        playerPos: cam.pos, playerYaw: appMode === 'tour' ? Math.atan2(cam.fwd[0], -cam.fwd[2]) : diver.yaw, district, spotlightOn: diver.spotlightOn, pointerLocked, prompt,
+        playerPos: cam.pos, playerYaw: appMode === 'tour' ? Math.atan2(cam.fwd[0], -cam.fwd[2]) : diver.yaw, district, spotlightOn: diver.spotlightOn, pointerLocked, prompt: touch ? forTouch(prompt, locale) : prompt,
         progress: prog, telemetry: telemetry.snapshot(), tourActive: appMode === 'tour', tourPlaying, tourTimeSec: tourTime, touchEnabled: touch,
       });
       gameHud.setVisible(appMode === 'explore');
       if (appMode === 'explore') {
         const frameCam: CameraFrame = { ...cam, tanHalfFov: Math.tan(FOV_RAD / 2) * cam.fovScale };
-        gameHud.update({ dt: rawDt, game, goal: game.current(diver.pos), cam: frameCam, speciesInView, touch, ping: relicPing });
+        gameHud.update({ dt: rawDt, game, goal: game.current(diver.pos), cam: frameCam, speciesInView, ping: relicPing });
       }
     }
 

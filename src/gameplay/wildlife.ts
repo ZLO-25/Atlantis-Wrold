@@ -239,8 +239,8 @@ export class Wildlife {
     }
     this.turtles.forEach((c, i) => {
       const w = [0.05, -0.042, 0.055][i];
-      const home = ([[-86, 7.5, -50], [30, 12, 62], [66, 11, 78]] as const)[i];
-      const R = [21, 24, 22][i];
+      const home = ([[-86, 7.5, -50], [30, 12, 62], [4, 13, 88]] as const)[i];
+      const R = [21, 24, 13][i];
       const at = (q: number): Vec3 => [home[0] + Math.cos(q) * R, home[1] + Math.sin(q * 2) * 2, home[2] + Math.sin(q) * R];
       const a = t * w + i * 2;
       c.pos = at(a);

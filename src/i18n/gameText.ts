@@ -57,6 +57,7 @@ export interface GameText {
   relicRewards: readonly string[];
   best: (s: string) => string;
   touchScan: string;
+  touchHint: string;
   controls: readonly (readonly [string, string])[];
   controlsTitle: string;
 }
@@ -125,6 +126,7 @@ export const GAME_TEXT: Record<Locale, GameText> = {
     relicRewards: ['8 件：氧氣上限增加 50%', '16 件：加速快 30%', '24 件：聲納驅趕範圍變大', '30 件：收藏家稱號'],
     best: (s) => `九環最佳紀錄 ${s} 秒`,
     touchScan: '掃描',
+    touchHint: '左邊搖桿游動 · 右半邊滑動轉頭 · 右下按鈕互動',
     controls: [['W A S D', '游動'], ['滑鼠', '轉頭'], ['E / Q', '上浮 / 下潛'], ['Shift', '加速'], ['E', '互動'], ['F', '聲納'], ['L', '頭燈'], ['R', '掃描生物'], ['T', '換目標'], ['J', '典籍'], ['P', '拍照']],
     controlsTitle: '操作方式',
   },
@@ -191,7 +193,19 @@ export const GAME_TEXT: Record<Locale, GameText> = {
     relicRewards: ['8 relics: 50% more air', '16 relics: sprint 30% faster', '24 relics: stronger sonar', '30 relics: the title of Collector'],
     best: (s) => `Best ring time ${s} s`,
     touchScan: 'SCAN',
+    touchHint: 'Left stick to swim · Drag the right side to look · Buttons to act',
     controls: [['W A S D', 'Swim'], ['Mouse', 'Look'], ['E / Q', 'Up / down'], ['Shift', 'Sprint'], ['E', 'Interact'], ['F', 'Sonar'], ['L', 'Headlamp'], ['R', 'Scan species'], ['T', 'Switch goal'], ['J', 'Codex'], ['P', 'Photo']],
     controlsTitle: 'Controls',
   },
 };
+
+const BUTTONS: Record<Locale, Record<string, string>> = {
+  'zh-TW': { E: '互動', F: '聲納', R: '掃描', J: '典籍', Shift: '推進' },
+  en: { E: 'USE', F: 'SONAR', R: 'SCAN', J: 'Codex', Shift: 'BOOST' },
+};
+/** Key names become the names of the on-screen buttons on phones. */
+export function forTouch(s: string, locale: Locale): string {
+  const B = BUTTONS[locale];
+  if (locale === 'zh-TW') return s.replace(/\[T\] /, '').replace(/ ?\[([EFR])\] ?/g, (_, k: string) => `「${B[k]}」`).replace(/(按住?) (E|F|J|Shift) ?/g, (_, a: string, k: string) => `${a}「${B[k]}」`);
+  return s.replace(/\[T\] /, '').replace(/\[([EFR])\]/g, (_, k: string) => B[k]).replace(/\b(press|hold) (E|F|J|Shift)\b/gi, (_, a: string, k: string) => `${a} ${B[k]}`);
+}

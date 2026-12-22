@@ -166,6 +166,9 @@ export class AtlantisEngine {
   private readonly bubbles: Bubbles;
   private readonly halos: Halos;
   private readonly beams: Beams;
+  private readonly ringGlow: Beams;
+  /** Plaza lamps; every ley line that wakes lights one quarter of them. */
+  private readonly lamps: { p: V3; q: number }[];
   private ground!: THREE.Mesh;
   private snow!: THREE.Points;
   private simTime = 0;
@@ -270,6 +273,11 @@ export class AtlantisEngine {
     this.scene.add(this.bubbles.mesh);
     this.halos = new Halos(this.kit, this.scene, this.axes);
     this.beams = new Beams(this.kit, this.scene);
+    this.ringGlow = new Beams(this.kit, this.scene, 40, [1.5, 0.78, 0.16]);
+    const bowl = lib.models.get('lamp')?.geo[0];
+    bowl?.computeBoundingBox();
+    const top = bowl?.boundingBox?.max.y ?? 2;
+    this.lamps = L.items.filter((i) => i.asset === 'lamp').map((i) => ({ p: [i.x, i.y + top * i.s, i.z], q: ((Math.atan2(i.z, i.x) / 1.5708 + 4) | 0) % 4 }));
     this.fish = new FishSchools(lib, this.kit, this.scene, FISH_SCHOOLS);
     this.lib = lib;
     this.post = new PostChain(gl, this.kit, this.invVP);
@@ -455,6 +463,10 @@ export class AtlantisEngine {
       const h = hueColor(n.hue);
       list.push({ p: [n.x, n.y + 0.6, n.z], r: 13, c: [h[0] * k, h[1] * k, h[2] * k] });
     });
+    for (const l of this.lamps) {
+      const k = v.conduits[l.q] ?? 0;
+      if (k > 0.01) list.push({ p: [l.p[0], l.p[1] + 0.8, l.p[2]], r: 15, c: [2.9 * k, 1.5 * k, 0.45 * k] });
+    }
     if (v.beam.length > 1) for (const p of v.beam.slice(1)) list.push({ p: [p[0], p[1], p[2]], r: 14, c: [2.4, 2.0, 1.2] });
     if (v.hoop >= 0 && L.trials.hoops[v.hoop]) {
       const h = L.trials.hoops[v.hoop];
@@ -491,6 +503,11 @@ export class AtlantisEngine {
       heart?.set(i, { asset: 'crystal_b', x: c.x, y: c.y - 1 + 0.35 * Math.sin(t * 0.8 + i), z: c.z, yaw: t * (0.15 + a * 0.9), s: 1.15, hue: c.hue, glow: 0.45 + 2.2 * a, grow: 0, seed: 0.23 * i });
       this.halos.add(c.x, c.y + 0.2, c.z, 5 + 7 * a, hueColor(c.hue), 0.12 + 0.55 * a, i);
     });
+    this.lamps.forEach((l, i) => {
+      const k = v.conduits[l.q] ?? 0;
+      const f = k * (0.8 + 0.14 * Math.sin(t * 7 + i * 2.1) + 0.08 * Math.sin(t * 17 + i));
+      this.halos.add(l.p[0], l.p[1] + 0.35, l.p[2], 3.4 + 0.5 * f, [1.25, 0.62, 0.18], 0.85 * f, i);
+    });
     const mir = this.dyn.get('mirror');
     L.trials.mirrors.forEach((m, i) => mir?.set(i, { asset: 'mirror_disc', x: m.x, y: m.y, z: m.z, yaw: v.mirrorYaw[i] ?? 0, hue: 0.8, glow: 1.4, grow: 0 }));
     const hoop = this.dyn.get('hoop');
@@ -517,6 +534,19 @@ export class AtlantisEngine {
     }
     this.halos.end();
     this.beams.set(v.beam, 0.5, 0.9);
+    // the hoop to aim for wears a ring of light, readable from any side
+    const nh = v.hoop >= 0 ? L.trials.hoops[v.hoop] : undefined;
+    const ring: V3[] = [];
+    if (nh) {
+      const [cy, sy, cp, sp] = [Math.cos(nh.yaw), Math.sin(nh.yaw), Math.cos(nh.pitch), Math.sin(nh.pitch)];
+      for (let i = 0; i <= 36; i++) {
+        const a = (i / 36) * 6.28319;
+        const u = Math.cos(a) * 4.15;
+        const w = Math.sin(a) * 4.15;
+        ring.push([nh.x + u * cy + w * sp * sy, nh.y + w * cp, nh.z - u * sy + w * sp * cy]);
+      }
+    }
+    this.ringGlow.set(ring, 0.42, 0.75 + 0.25 * Math.sin(t * 4));
     while (this.animals.length < v.creatures.length) {
       const c = v.creatures[this.animals.length];
       this.animals.push(new Animal(this.lib, this.kit, this.scene, c.kind, c.tint));

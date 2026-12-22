@@ -355,18 +355,18 @@ export class VisorHUD {
     const makeTouchBtn = (id: string): HTMLButtonElement => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'touch-btn';
+      b.className = `touch-btn is-${id}`;
       actions.appendChild(b);
       this.touchButtons[id] = b;
       return b;
     };
-    const bUp = makeTouchBtn('up');
-    const bDown = makeTouchBtn('down');
-    const bSonar = makeTouchBtn('sonar');
     const bSpot = makeTouchBtn('spot');
-    const bBoost = makeTouchBtn('boost');
     const bScan = makeTouchBtn('scan');
+    const bUp = makeTouchBtn('up');
+    const bSonar = makeTouchBtn('sonar');
     const bInteract = makeTouchBtn('interact');
+    const bDown = makeTouchBtn('down');
+    const bBoost = makeTouchBtn('boost');
 
     this.bindTouchHold(bUp, (held) => {
       this.touchAscendState.up = held;
@@ -390,6 +390,11 @@ export class VisorHUD {
     this.touchRoot.append(this.touchLookZone, this.touchStickEl, actions);
 
     this.applyLocale(locale, dict);
+  }
+
+  /** Tool names lose their key hint on phones. */
+  private plain(s: string): string {
+    return document.body.classList.contains('is-touch') ? s.replace(/^\[[^\]]+\]\s*/, '') : s;
   }
 
   private syncTouchAscend(): void {
@@ -486,9 +491,9 @@ export class VisorHUD {
       if (key) el.textContent = String(dict[key]);
     });
 
-    this.btnSonar.textContent = dict.toolSonar;
-    this.btnPhoto.textContent = dict.toolPhoto;
-    this.btnMenu.textContent = dict.toolMenu;
+    this.btnSonar.textContent = this.plain(dict.toolSonar);
+    this.btnPhoto.textContent = this.plain(dict.toolPhoto);
+    this.btnMenu.textContent = this.plain(dict.toolMenu);
     this.pointerHintEl.textContent = dict.promptPointerHint;
     this.tourTitleEl.textContent = dict.tourTitle;
     this.tourExitBtn.textContent = dict.tourExit;
@@ -615,8 +620,8 @@ export class VisorHUD {
 
     // Tools
     this.btnSpot.classList.toggle('is-active', state.spotlightOn);
-    this.btnSpot.textContent = `${this.dict.toolSpotlight} · ${state.spotlightOn ? this.dict.onState : this.dict.offState}`;
-    this.btnCodex.textContent = `${this.dict.toolCodex} ${state.progress.discoveredStelae.length}/8`;
+    this.btnSpot.textContent = `${this.plain(this.dict.toolSpotlight)} · ${state.spotlightOn ? this.dict.onState : this.dict.offState}`;
+    this.btnCodex.textContent = `${this.plain(this.dict.toolCodex)} ${state.progress.discoveredStelae.length}/8`;
 
     if (this.promptEl.textContent !== state.prompt && state.prompt) this.promptEl.textContent = state.prompt;
     this.promptEl.classList.toggle('is-visible', state.prompt.length > 0);
