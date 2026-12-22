@@ -65,8 +65,21 @@ void main() {
     h = mix(h, p.h, k);
   }
   vec3 N = normalize(vec3(gn.x + dn.x, gn.y, gn.z + dn.y));
+  float deep = smoothstep(-14.0, -34.0, vP.y);
   if (steep > 0.01) {
     Tex p = biplanar(vP, gn, 1.0, 9.0);
+    if (deep > 0.01) {          // the rift cuts through bedded rock: hard shelves over soft, undercut layers
+      Tex q = biplanar(vP + 7.0, gn, 1.0, 31.0);
+      float bed = vP.y * 0.17 + (vnoise(vec3(vP.y * 0.09, 2.0, 0.0)) - 0.5) * 2.2 + (vnoise(vP * vec3(0.035, 0.0, 0.035)) - 0.5) * 2.6 + (vnoise(vP * vec3(0.16, 0.05, 0.16)) - 0.5) * 0.55 + q.h * 0.25;
+      float f = fract(bed), hard = h11(floor(bed) * 3.7);
+      float shelf = smoothstep(0.70, 0.93, f) * (1.0 - smoothstep(0.93, 1.0, f)), under = smoothstep(0.0, 0.05, f) * smoothstep(0.42, 0.06, f);
+      float brk = smoothstep(0.28, 0.66, vnoise(vP * vec3(0.075, 0.13, 0.075) + 3.0));   // shelves break off and pick up again
+      shelf *= brk; under *= 0.25 + 0.75 * brk;
+      float flute = vnoise(vP * vec3(0.42, 0.045, 0.42));
+      p.c = mix(p.c, q.c, 0.6) * mix(1.0, (0.62 + 0.75 * hard) * (0.70 + 0.65 * flute) * (1.0 + 0.5 * shelf) * (1.0 - 0.72 * under), deep);
+      p.n = normalize(mix(p.n, q.n, 0.45) + vec3(gn.x, 0.0, gn.z) * (flute - 0.5) * deep + vec3(0.0, 1.1 * shelf - 0.9 * under, 0.0) * deep);
+      p.h = mix(p.h, p.h * (1.0 - 0.8 * under), deep);
+    }
     alb = mix(alb, p.c * 0.9, steep);
     N = normalize(mix(N, p.n, steep));
     ao = mix(ao, 0.5 + 0.5 * p.h, steep);
@@ -91,6 +104,9 @@ void main() {
     emi = (mix(vec3(0.55, 0.045, 0.004), vec3(4.2, 1.05, 0.09), hot * hot * (1.0 - skin)) * hot * (1.0 - 0.72 * skin * smoothstep(0.1, 0.5, hot)) + vec3(0.34, 0.050, 0.004) * exp(-d * 0.42) * sat(w * 4.0)) * (0.85 + 0.15 * sin(uTime * 0.7 + u * 0.2));
     alb *= 1.0 - 0.8 * exp(-max(d - w, 0.0) * 0.7) * sat(w * 4.0);
     ao *= 1.0 - 0.6 * exp(-abs(d - w - 0.25) * 3.0) * sat(w * 4.0);
+    // the walls stand in the red light of the vein and the blue of the open water above
+    float near = 1.0 / (1.0 + dot(q, q) * 0.0007), rise = max(vP.y + 92.0, 0.0);
+    emi += alb * steep * near * (vec3(6.0, 1.45, 0.17) * exp(-rise * 0.050) * sat(0.75 - N.y * 0.8) + vec3(0.14, 0.46, 0.95) * smoothstep(0.0, 60.0, rise) * sat(0.4 + N.y));
   }
   Surf s = Surf(vP, N, alb, emi, rough, 0.0, ao * g.w, 0.0);
   oCol = vec4(fog(shade(s), vP), 1.0);
@@ -372,18 +388,15 @@ float fb(vec3 p) { return vnoise(p) * 0.55 + vnoise(p * 2.1 + 3.0) * 0.28 + vnoi
 void main() {
   vec3 n = normalize(vL), V = normalize(uCam - vP);
   float nv = max(dot(n, V), 0.0);
-  vec3 q = n * 2.4, sp = -V;
   // three shells of slow plasma under a glass skin
   float a = 0.0;
-  vec3 c = vec3(0.0);
   for (int i = 0; i < 3; i++) {
     float k = float(i);
     vec3 s = normalize(n + refract(-V, n, 0.75) * (0.30 * k)) * (2.4 + k * 1.4);
     float t = uTime * (0.16 + 0.05 * k);
     vec3 w = s + vec3(fb(s + t), fb(s.zxy - t), fb(s.yzx + t * 0.7)) * 1.5;
     float f = 1.0 - abs(fb(w) * 2.0 - 1.0);
-    f = pow(f, 7.0 - 3.5 * uAwake);
-    c += mix(vec3(1.0, 0.42, 0.10), mix(vec3(1.0, 0.75, 0.35), vec3(0.35, 0.95, 1.0), uAwake * 0.75), 0.33 * k) * f * (1.2 - 0.25 * k);
+    f = pow(f, 7.0 - 0.5 * uAwake);
     a += f;
   }
   float beat = 0.85 + 0.15 * sin(uTime * (0.8 + 1.6 * uAwake));
@@ -391,9 +404,9 @@ void main() {
   // dark plates over molten metal; where the plates part the light is white hot
   vec3 molten = mix(vec3(0.42, 0.035, 0.004), vec3(3.4, 0.62, 0.045), heat) + vec3(3.2, 1.7, 0.30) * pow(heat, 5.0);
   molten *= mix(1.0, 0.30, crust * (1.0 - heat));
-  vec3 plasma = c * 3.4 + vec3(0.10, 0.42, 0.55);
+  vec3 plasma = mix(vec3(0.008, 0.11, 0.21), vec3(0.16, 1.35, 1.75), smoothstep(0.12, 0.85, heat)) + vec3(3.6, 2.7, 1.3) * pow(heat, 6.0);   // awake: sunlight caught in clear water
   vec3 rim = mix(vec3(1.9, 0.40, 0.04), vec3(0.8, 1.9, 2.0), uAwake * 0.8) * pow(1.0 - nv, 2.2);
-  vec3 col = (mix(molten, plasma, uAwake * 0.85) + rim) * beat * (1.0 + 0.8 * uAwake);
+  vec3 col = (mix(molten, plasma, uAwake * 0.94) + rim) * beat;
   col += waterCol(reflect(-V, n), vP.y) * pow(1.0 - nv, 4.0);
   oCol = vec4(fog(col, mix(uCam, vP, 0.45)), 1.0);   // bright enough to carry through the water
 }`;

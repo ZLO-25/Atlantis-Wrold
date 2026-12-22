@@ -516,6 +516,8 @@ def amphitheater(P):
     """Bowl centred on the origin, opening toward -Y. Orchestra floor at z=0."""
     g = Geo()
     rng = np.random.default_rng(31)
+    rows = 15
+    span0, span1 = np.radians(-28), np.radians(208)
 
     def floors(k):
         f = Geo()
@@ -525,10 +527,11 @@ def amphitheater(P):
         f.merge(lathe([(8.8, .16), (3.2, .18)], n))
         f.merge(lathe([(3.2, .18), (2.2, .18)], n, relief=1, repeat=2))
         f.merge(lathe([(2.2, .18), (0, .18)], n))
-        f.merge(lathe([(12.0, -1.5), (12.0, -.05), (34.0, 9.6), (35.4, 9.7), (35.6, -3.0)], n, a0=span0 - .02, a1=span1 + .02, flip=True))
+        bed = [(12.0, -1.5), (12.0, .2)]                    # stepped bed, so a lost seat leaves a ledge and joints stay shallow
+        for q in range(rows):
+            bed += [(12.42 + 1.42 * q, .52 + .66 * q), (13.80 + 1.42 * q, .54 + .66 * q)]
+        f.merge(lathe(bed + [(35.4, 9.7), (35.6, -3.0)], n, a0=span0 - .02, a1=span1 + .02, flip=True))
         return f
-    rows = 15
-    span0, span1 = np.radians(-28), np.radians(208)
     aisles = np.linspace(span0, span1, 6)[1:-1]
     for k in range(rows):
         r0 = 12.4 + 1.42 * k
@@ -541,12 +544,12 @@ def amphitheater(P):
                 continue
             if noise(np.array([[np.cos(a) * r0 * .11, np.sin(a) * r0 * .11, 3.0]]), 1, 5)[0] > .42:
                 continue
-            w = arc * (r0 + .7) / n - .05
-            j = rng.normal(0, .035, 3)
-            seat = block((w, 1.5, .72), 1.0, int(rng.integers(1e6)), .035, .2)
+            w = arc * (r0 + .7) / n - .03
+            j = rng.normal(0, .014, 3)
+            seat = block((w, 1.5, .80), 1.0, int(rng.integers(1e6)), .035, .2)
             for q in seat.v:                                    # a wedge, so neighbours meet along the curve
                 q[:, 0] *= 1 + q[:, 1] / (r0 + .7)
-            g.merge(seat, xform((np.cos(a) * (r0 + .7) + j[0], np.sin(a) * (r0 + .7) + j[1], z + j[2]), (rng.normal(0, .02), rng.normal(0, .012), a - np.pi / 2)))
+            g.merge(seat, xform((np.cos(a) * (r0 + .7) + j[0], np.sin(a) * (r0 + .7) + j[1], z - .04 + j[2]), (rng.normal(0, .007), rng.normal(0, .006), a - np.pi / 2)))
         for a in aisles:
             for h in range(2):
                 g.merge(block((1.7, .74, .36), 1.0, k * 9 + h, .02, .1), xform((np.cos(a) * (r0 + .35 + .7 * h), np.sin(a) * (r0 + .35 + .7 * h), z - .18 + .34 * h), (0, 0, a - np.pi / 2)))

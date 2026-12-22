@@ -7,7 +7,7 @@ type Family = 'stone' | 'statue' | 'rock' | 'wood' | 'bone' | 'metal' | 'crystal
 
 const F: Record<Family, (k: MaterialKit) => THREE.RawShaderMaterial> = {
   stone: (k) => k.solid(0, 4.2, [1.32, 1.24, 1.10], [0.20, 0.06, 0.9, 0.84]),
-  statue: (k) => k.solid(0, 5.0, [1.42, 1.38, 1.28], [0.12, 0.05, 0.6, 0.8]),
+  statue: (k) => k.solid(0, 5.0, [1.42, 1.38, 1.28], [0.12, 0.05, 0.6, 0.8], { CARVED: 1 }),
   rock: (k) => k.solid(1, 6.0, [0.95, 0.95, 0.95], [0.42, 0.34, 0.8, 0.9]),
   wood: (k) => k.solid(7, 3.0, [0.95, 0.9, 0.85], [0.36, 0.3, 0.5, 0.85]),
   bone: (k) => k.solid(0, 6.0, [0.95, 0.9, 0.78], [0.05, 0.1, 0.9, 0.8]),

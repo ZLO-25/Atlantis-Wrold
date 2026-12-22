@@ -451,7 +451,7 @@ export class AtlantisEngine {
     const L = this.o.world.layout;
     const beat = 0.85 + 0.15 * Math.sin(t * (0.8 + 1.6 * awake));
     const w = 0.8 * awake;
-    list.push({ p: [0, 14.2, 0], r: 62, c: [(62 - 20 * awake) * beat * (1 - w * 0.6), (23 + 4 * awake) * beat, (4.5 + 28 * awake) * beat] });
+    list.push({ p: [0, 14.2, 0], r: 62, c: [(44 - 14 * awake) * beat * (1 - w * 0.6), (16.5 + 0.5 * awake) * beat, (3.2 + 15 * awake) * beat] });
     L.conduits.forEach((c, i) => {
       const a = v.conduits[i] ?? 0;
       const h = hueColor(c.hue);

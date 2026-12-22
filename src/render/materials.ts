@@ -92,6 +92,11 @@ void main() {
   vec3 wn = normalize(vN);
   Tex t = biplanar(vO, on, uLayer, uTile);
   float ao = vC.r;
+  #ifdef CARVED                 // dressed marble: the chisel work must read before the weathering does
+  t.n = normalize(mix(on, t.n, 0.45));
+  t.c = mix(vec3(0.31, 0.28, 0.21), t.c, 0.45);
+  ao *= 0.35 + 0.65 * ao;
+  #endif
   vec3 alb = t.c * uTint * (0.82 + 0.36 * h11(vI.x * 7.13));
   float macro = vnoise(vO * 0.23) * 0.6 + vnoise(vO * 0.9) * 0.4;
   alb *= 0.72 + 0.56 * macro;
@@ -191,6 +196,12 @@ void main() {
         veil += pow(vnoise(q * vec3(1.5, 0.55, 1.5) + vnoise(q * 3.7) * 0.5), 4.0) * (1.3 - 0.4 * k);
       }
       body = body * 0.34 + mix(hc, pale, 0.35) * veil * 0.85 + hc * (0.045 + 0.30 * root) + pale * f * 0.85;
+      // every facet takes its own light: one side burns, the next sinks into its colour
+      float lit = dot(wn, normalize(uSun + vec3(0.0, -0.35, 0.0))) * 0.5 + 0.5;
+      float facet = 0.38 + 1.25 * lit * lit + 0.45 * (h11(dot(floor(wn * 5.0 + 0.5), vec3(1.7, 3.1, 5.3))) - 0.5);
+      body *= facet;
+      thru *= 0.55 + 0.6 * facet;
+      body += pale * pow(sat(dot(reflect(-V, wn), uSun)), 24.0) * 2.2 * (1.0 - uDark);
       body += (waterCol(reflect(-V, wn), vP.y) * (1.0 - uDark) + glowVol(vP + wn * 2.0)) * (0.05 + 0.9 * f);
       alb = mix(alb, hc * 0.05, g);
       N = normalize(mix(N, wn, g));

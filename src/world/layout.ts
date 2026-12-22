@@ -523,10 +523,22 @@ export function buildLayout(): Layout {
 
   /* ------------------------------------------------------------ reefs */
   const CORALS: [string, number, number, number[]][] = [
-    ['coral_stag', 1.0, 1.7, [1, 4, 2, 9, 5]], ['coral_antler', 0.9, 1.6, [4, 0, 2]], ['coral_table', 0.8, 1.9, [0, 2, 3, 1]], ['coral_brain', 0.5, 1.5, [0, 5, 1]],
+    ['coral_stag', 1.0, 1.7, [1, 4, 2, 9, 5]], ['coral_antler', 0.9, 1.6, [4, 0, 2]], ['coral_table', 0.8, 1.9, [0, 3, 5]], ['coral_brain', 0.5, 1.5, [0, 5, 1]],
     ['coral_fan', 1.0, 2.1, [6, 2, 1, 5]], ['coral_tube', 0.8, 1.5, [2, 5, 6, 9]], ['coral_finger', 0.7, 1.4, [5, 1, 3]], ['coral_plate', 0.9, 1.8, [4, 1, 3, 0]],
   ];
   let ci = 0;
+  /** Corals crowd against masonry but do not grow through it. */
+  const walled = (x: number, z: number, pad: number): boolean => {
+    const y = terrainHeight(x, z);
+    return colliders.some((c) => {
+      if (c.kind !== 'box' || c.cy + c.hy < y || c.cy - c.hy > y + 2) return false;
+      const dx = x - c.cx;
+      const dz = z - c.cz;
+      const co = Math.cos(c.yaw);
+      const si = Math.sin(c.yaw);
+      return Math.abs(co * dx - si * dz) < c.hx + pad && Math.abs(si * dx + co * dz) < c.hz + pad;
+    });
+  };
   const reef = (cx: number, cz: number, R: number, n: number, bias: number): void => {
     const main = Math.floor(rr(bias, 141) * CORALS.length);
     for (let j = 0; j < n; j++) {
@@ -538,6 +550,7 @@ export function buildLayout(): Layout {
       if (onAvenue(x, z, 5.4)) continue;
       const [kind, s0, s1, pal] = CORALS[rr(i, 143) < 0.42 ? main : Math.floor(rr(i, 144) * CORALS.length)];
       const s = (s0 + (s1 - s0) * rr(i, 145)) * (1.15 - 0.45 * (r / R));
+      if (walled(x, z, (kind === 'coral_table' || kind === 'coral_plate' ? 1.5 : 0.8) * s)) continue;
       const y = terrainHeight(x, z);
       add(kind, x, y - 0.06 * s, z, rr(i, 146) * 6, s, { hue: pal[Math.floor(rr(i, 147) * pal.length)], pitch: (rr(i, 148) - 0.5) * 0.25, roll: (rr(i, 149) - 0.5) * 0.25 });
       if (j % 4 === 1) {

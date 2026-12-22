@@ -260,15 +260,7 @@ def poseidon(P):
         for _ in range(9):
             q[1:-1] = (q[:-2] + q[1:-1] * 2 + q[2:]) / 4
         bands.append(roll(q, .17 + .03 * (k % 2), 1.5, 3, .30, 14))
-    tails = []
-    rng = np.random.default_rng(4)
-    for k in range(9):                                # loose ends falling from the forearm
-        s = wr_ + np.array([(k - 4) * .12, .45 - .10 * k * .5, .05])
-        L = 3.0 + .9 * np.sin(k * .8 + .4)
-        t = np.linspace(0, 1, 26)
-        q = s + np.stack([.07 * np.sin(t * 5 + k), .06 * np.cos(t * 4 + k), -L * t], 1)
-        tails.append(roll(q, .22 + .08 * t, .6, 2, .3, 12))
-    ob = fuse([body, skirt, mantle, waist, *bands, *tails], 'pos', .055, 1)
+    ob = fuse([body, skirt, mantle, waist, *bands], 'pos', .055, 1)
     v = get_v(ob)
     v[:, 2] -= foot
     set_v(ob, v * K)
@@ -326,6 +318,27 @@ def tubes(paths, seg=8):
     return g
 
 
+def chisel(ob, eyes, mouth):
+    """Cut the features deeper than life, the way a head meant to be read from the harbour was carved."""
+    V = get_v(ob)
+    X, Y, Z = V.T
+    ez = eyes[0][2]
+    front = smooth(eyes[0][1] + .55, eyes[0][1] + .15, Y)
+    bump = lambda x, z, w, h: np.exp(-(x / w) ** 2 - (z / h) ** 2)
+    d = 0 * X
+    for e in eyes:
+        d += .15 * bump(X - e[0], Z - ez, .25, .17)                     # socket
+        d -= .09 * bump(X - e[0] * 1.05, Z - ez - .31, .34, .09)        # brow
+        d -= .05 * bump(X - e[0] * 1.25, Z - ez + .46, .22, .16)        # cheekbone
+    tip = mouth + .36
+    ridge = np.clip((ez + .22 - Z) / (ez + .22 - tip), 0, 1) * smooth(tip - .13, tip + .02, Z)
+    d -= (.06 + .13 * ridge) * (ridge > 0) * np.exp(-(X / (.085 + .05 * ridge)) ** 2)
+    d -= .055 * bump(X, Z - mouth - .075, .24, .05) + .065 * bump(X, Z - mouth + .085, .20, .055)
+    d += .10 * bump(X, Z - mouth, .25, .030)
+    V[:, 1] += d * front
+    set_v(ob, V)
+
+
 def bearded_head(P):
     """Colossal bearded head with a diadem, broken at the neck, about 11 m tall."""
     tg = dict(HERO)
@@ -335,19 +348,25 @@ def bearded_head(P):
     body, h = human(tg, {})
     close_body(body)
     nk = zup(h.joint['neck01____head'])[2]
+    eyes = [zup(h.joint[f'eye.{s}____head']) for s in 'LR']
+    chisel(body, eyes, zup(h.joint['oris01____head'])[2])
     V = get_v(body)
     top = V[:, 2].max()
-    eyes = [zup(h.joint[f'eye.{s}____head']) for s in 'LR']
     ey = np.mean(eyes, 0)
     N_all = get_n(body)
     mass = dup(body, 'mass')
     crop_below(body, nk - .55)
-    # blank classical eyeballs
+    # blank classical eyeballs between heavy lids
     parts = [body]
     for e in eyes:
         s = to_obj(lathe([(np.cos(a) * .165, np.sin(a) * .165) for a in np.linspace(-np.pi / 2, np.pi / 2, 16)], 24), 'eye', smooth_angle=0)
         set_v(s, get_v(s) + e + (0, .02, 0))
         parts.append(s)
+        t = np.linspace(-1.25, 1.25, 16)
+        for lift, r in ((.62, .036), (-.42, .026)):
+            el = lift * np.cos(t * 1.15)
+            lid = np.stack([np.sin(t) * np.cos(el), -np.cos(t) * np.cos(el), np.sin(el)], 1) * .178
+            parts.append(to_obj(tubes([(e + (0, .02, 0) + lid, r * (1 - .5 * (t / 1.25) ** 2))]), 'lid', smooth_angle=0))
     N = N_all
     face_front = ey[1]
     chin = V[(np.abs(V[:, 0]) < .1) & (V[:, 2] > nk + .2) & (V[:, 2] < ey[2] - .7) & (V[:, 1] < ey[1] + .1)][:, 2].min()
@@ -446,7 +465,7 @@ def bearded_head(P):
     for o in (ob, dia):
         v = get_v(o) - (0, cy, nk)
         set_v(o, v * K)
-    weather(ob, .10, .55, 5)
+    weather(ob, .045, .55, 5)
     decimate(ob, 52000)
     shade(ob, 0)
     ob = join([ob, dia], 'poseidon_head')
