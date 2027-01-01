@@ -1,53 +1,15 @@
-import { type BuildPhase, type WorldData, buildWorldData } from '../world/sceneBuilder';
+/// <reference lib="webworker" />
+import { type WorldBundle, bakeWorld } from '../world/bake';
 
-export interface WorkerProgressMessage {
-  type: 'progress';
-  phase: BuildPhase;
-  pct: number;
-  depthMeters: number;
-}
-
-export interface WorkerReadyMessage {
-  type: 'ready';
-  world: WorldData;
-}
-
-export interface WorkerErrorMessage {
-  type: 'error';
-  message: string;
-}
-
-export type WorldWorkerMessage =
-  | WorkerProgressMessage
-  | WorkerReadyMessage
-  | WorkerErrorMessage;
-
-const postMsg = (msg: WorldWorkerMessage, transfer: Transferable[] = []): void => {
-  self.postMessage(msg, transfer);
-};
+export type WorldWorkerMessage = { type: 'ready'; bundle: WorldBundle } | { type: 'error'; message: string };
 
 self.onmessage = (): void => {
   try {
-    const world = buildWorldData((phase, pct, depthMeters) => {
-      postMsg({ type: 'progress', phase, pct, depthMeters });
-    });
-
-    const transferables: Transferable[] = [
-      world.vAB,
-      world.idxA.buffer,
-      world.instData.buffer,
-      world.cInfo.buffer,
-      world.cDraw.buffer,
-      world.ld.buffer,
-      world.grid.buffer,
-      world.vents.buffer,
-    ];
-
-    postMsg({ type: 'ready', world }, transferables);
+    const bundle = bakeWorld();
+    const msg: WorldWorkerMessage = { type: 'ready', bundle };
+    (self as unknown as Worker).postMessage(msg, [bundle.ground.buffer, bundle.glow.buffer]);
   } catch (err) {
-    postMsg({
-      type: 'error',
-      message: err instanceof Error ? err.message : String(err),
-    });
+    const msg: WorldWorkerMessage = { type: 'error', message: err instanceof Error ? err.message : String(err) };
+    (self as unknown as Worker).postMessage(msg);
   }
 };

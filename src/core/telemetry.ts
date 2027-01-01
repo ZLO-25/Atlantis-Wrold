@@ -1,4 +1,4 @@
-import type { QualityTier } from './gpuContext';
+import type { QualityTier } from '../render/engine';
 
 export interface TelemetrySnapshot {
   fps: number;
@@ -45,7 +45,7 @@ export class TelemetryTracker {
   private canvasHeight = 0;
   private tier: QualityTier = 2;
   private recoveryCount = 0;
-  private adapterDescription = 'WebGPU Adapter';
+  private adapterDescription = '';
   private activeBoidCount = 0;
   private workerBuildMs = 0;
 

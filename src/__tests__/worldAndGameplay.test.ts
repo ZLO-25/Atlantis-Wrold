@@ -17,8 +17,6 @@ import {
 } from '../gameplay/questState';
 import { LOCALES } from '../i18n/locales';
 import { CONDUITS, type Collider, DISTRICTS, STELAE } from '../world/landmarks';
-import { buildMeshes } from '../world/meshes';
-import { buildWorldData } from '../world/sceneBuilder';
 import { ABYSS, AMPH, POS, SHIP, terrainHeight } from '../world/terrain';
 
 describe('terrainHeight', () => {
@@ -45,66 +43,6 @@ describe('terrainHeight', () => {
       const x = Math.cos(ang) * 170;
       const z = Math.sin(ang) * 170;
       expect(terrainHeight(x, z)).toBeGreaterThan(-15);
-    }
-  });
-});
-
-describe('buildMeshes', () => {
-  it('generates all 46 meshes with valid triangle indices and finite bounding boxes', () => {
-    const { vb, ib, meshes } = buildMeshes();
-    const names = Object.keys(meshes);
-    expect(names.length).toBe(46);
-
-    const requiredMeshes = [
-      'stele',
-      'conduit',
-      'chimney',
-      'rib',
-      'terrain',
-      'col',
-      'stBody',
-      'hull',
-      'manta',
-      'fish',
-    ];
-    for (const key of requiredMeshes) {
-      expect(meshes[key]).toBeDefined();
-    }
-
-    const vertCount = vb.length / 10;
-    expect(vertCount).toBeGreaterThan(1000);
-    expect(ib.length % 3).toBe(0);
-
-    for (const name of names) {
-      const m = meshes[name];
-      expect(m.n).toBeGreaterThan(0);
-      expect(m.n % 3).toBe(0);
-      expect(m.fi).toBeGreaterThanOrEqual(0);
-      expect(m.fi + m.n).toBeLessThanOrEqual(ib.length);
-      expect(Number.isFinite(m.r)).toBe(true);
-      for (const coord of m.bb) {
-        expect(Number.isFinite(coord)).toBe(true);
-      }
-    }
-  });
-});
-
-describe('buildWorldData', () => {
-  const world = buildWorldData();
-
-  it('produces valid conduit, stele, torus, light grid, and collider counts', () => {
-    expect(world.conduitMeta.length).toBe(4);
-    expect(world.steleMeta.length).toBe(8);
-    expect(world.torusMeta.length).toBe(4);
-    expect(world.grid.length).toBe(32 * 32 * 4);
-    expect(world.colliders.length).toBeGreaterThan(100);
-    expect(world.stats.draws).toBeGreaterThan(20);
-  });
-
-  it('packs valid light indices into the 32x32 light grid', () => {
-    for (let i = 0; i < world.grid.length; i++) {
-      const idx = world.grid[i];
-      expect(idx === 255 || idx < world.lightCount).toBe(true);
     }
   });
 });
@@ -216,18 +154,19 @@ describe('QuestStateMachine & detectDistrict', () => {
     });
     quest.resetProgress();
 
-    for (const c of CONDUITS) {
-      const y = (c.id === 3 ? terrainHeight(c.x, c.z) + 1.5 : terrainHeight(c.x, c.z)) + 3.5;
-      quest.triggerSonarResonance([c.x, y, c.z]);
-    }
+    expect(quest.awakenAstrolabe()).toBe(false);
+    for (const c of CONDUITS) expect(quest.awakenConduit(c.id)).toBe(true);
+    expect(quest.awakenConduit(0)).toBe(false);
+    expect(quest.getProgress().astrolabeAwakened).toBe(false);
+    expect(quest.awakenAstrolabe()).toBe(true);
     const progAfterConduits = quest.getProgress();
     expect(progAfterConduits.awakenedBits).toBe(ALL_CONDUITS_MASK);
     expect(progAfterConduits.astrolabeAwakened).toBe(true);
     expect(events).toContain('astrolabe');
 
     for (const s of STELAE) {
-      const y = (s.id === 0 ? 0.6 : s.id === 2 ? 4.5 : terrainHeight(s.x, s.z)) + 2.4;
-      quest.triggerSonarResonance([s.x, y, s.z]);
+      const y = (s.id === 0 ? 0.6 : terrainHeight(s.x, s.z)) + 3;
+      quest.sonarDecode([s.x, y, s.z]);
     }
     expect(quest.getProgress().discoveredStelae.length).toBe(8);
 

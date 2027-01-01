@@ -31,6 +31,10 @@ export class AbyssalSoundscape {
   private muted = false;
   private initialized = false;
   private leviathanCooldown = 26;
+  private padAt = 0;
+  private padStep = 0;
+  private pulseAt = 0;
+  private breathAt = 3;
 
   isInitialized(): boolean {
     return this.initialized;
@@ -317,6 +321,115 @@ export class AbyssalSoundscape {
         this.playLeviathanCall();
         this.leviathanCooldown = 28 + Math.random() * 17;
       }
+    }
+  }
+
+  /** One soft voice: attack, decay, optional glide and reverb share. */
+  private voice(o: { f: number; to?: number; type?: OscillatorType; at?: number; attack?: number; len: number; gain: number; cut?: number; wet?: number; pan?: number }): void {
+    if (!this.ctx || !this.dryGain || !this.convolver || this.muted) return;
+    const t = this.ctx.currentTime + (o.at ?? 0);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const lp = this.ctx.createBiquadFilter();
+    const pan = this.ctx.createStereoPanner();
+    osc.type = o.type ?? 'sine';
+    osc.frequency.setValueAtTime(o.f, t);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + o.len);
+    lp.type = 'lowpass';
+    lp.frequency.value = o.cut ?? 4000;
+    pan.pan.value = cl(o.pan ?? 0, -1, 1);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(o.gain, t + (o.attack ?? 0.012));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + o.len);
+    osc.connect(lp).connect(g).connect(pan);
+    pan.connect(this.dryGain);
+    if ((o.wet ?? 1) > 0) pan.connect(this.convolver);
+    osc.start(t);
+    osc.stop(t + o.len + 0.05);
+  }
+
+  /** Slow harmony that thickens as the ley lines wake, with a heartbeat when something hunts you. */
+  updateMusic(dt: number, awake: number, danger: number, lowAir: boolean): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.padAt -= dt;
+    if (this.padAt <= 0) {
+      this.padAt = 7.5;
+      const roots = danger > 0.3 ? [55, 58.27, 55, 51.91] : [73.42, 65.41, 87.31, 98];
+      const f = roots[this.padStep++ % 4];
+      const chord = danger > 0.3 ? [1, 1.498, 2.12] : [1, 1.5, 2, 2.52, 3];
+      chord.slice(0, 3 + Math.min(2, awake)).forEach((m, i) => this.voice({ f: f * m, type: i ? 'sine' : 'triangle', attack: 2.6, len: 10.5, gain: 0.03 / (1 + i * 0.35), cut: 700 + 200 * awake, pan: (i - 1) * 0.35, at: i * 0.2 }));
+      if (danger < 0.2) {
+        const bell = [4, 5.04, 6, 7.56, 8][Math.floor(Math.random() * 5)];
+        this.voice({ f: f * bell, len: 4, gain: 0.012, at: 1.5 + Math.random() * 4, pan: Math.random() * 1.4 - 0.7 });
+      }
+    }
+    this.pulseAt -= dt;
+    if ((danger > 0.05 || lowAir) && this.pulseAt <= 0) {
+      this.pulseAt = 1.05 - 0.55 * cl(danger, 0, 1);
+      this.voice({ f: 58, to: 38, len: 0.24, gain: 0.16 + 0.12 * danger, wet: 0 });
+      this.voice({ f: 52, to: 35, len: 0.2, gain: 0.10 + 0.08 * danger, at: 0.17, wet: 0 });
+    }
+    this.breathAt -= dt;
+    if (this.breathAt <= 0) {
+      this.breathAt = 4.2;
+      this.playBubbles(9, 0.02);
+    }
+  }
+
+  playBubbles(n: number, gain = 0.03): void {
+    for (let i = 0; i < n; i++) {
+      const f = 380 + Math.random() * 900;
+      this.voice({ f, to: f * 1.7, len: 0.07 + Math.random() * 0.06, gain: gain * (0.4 + Math.random()), at: i * 0.045 + Math.random() * 0.05, wet: 0, pan: Math.random() * 0.6 - 0.3 });
+    }
+  }
+  playNote(k: number, ok = true): void {
+    const f = [293.66, 349.23, 440, 523.25, 659.25][k] ?? 440;
+    if (!ok) {
+      this.voice({ f: 130, to: 104, type: 'triangle', len: 0.7, gain: 0.16 });
+      return;
+    }
+    this.voice({ f, len: 1.7, gain: 0.17 });
+    this.voice({ f: f * 2.76, len: 0.8, gain: 0.035 });
+    this.voice({ f: f * 2, len: 1.2, gain: 0.05 });
+  }
+  playMirror(aligned: boolean): void {
+    this.voice({ f: 210, to: 150, type: 'triangle', len: 0.35, gain: 0.12, cut: 900 });
+    if (aligned) [587.33, 880, 1174.66].forEach((f, i) => this.voice({ f, len: 1.4, gain: 0.08, at: 0.18 + i * 0.07 }));
+  }
+  playHoop(i: number): void {
+    const f = 392 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][i % 9] / 12);
+    this.voice({ f, len: 0.9, gain: 0.14 });
+    this.voice({ f: f * 1.5, len: 0.7, gain: 0.06, at: 0.05 });
+  }
+  playRelic(): void {
+    [659.25, 987.77, 1318.5].forEach((f, i) => this.voice({ f, len: 1.1, gain: 0.09, at: i * 0.08 }));
+  }
+  playUpgrade(): void {
+    [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => this.voice({ f, len: 1.8, gain: 0.09, at: i * 0.1 }));
+  }
+  playScan(): void {
+    this.voice({ f: 880, to: 1760, len: 0.18, gain: 0.07 });
+    this.voice({ f: 1760, len: 0.5, gain: 0.07, at: 0.16 });
+  }
+  playFail(): void {
+    [311.13, 261.63, 207.65].forEach((f, i) => this.voice({ f, type: 'triangle', len: 0.8, gain: 0.09, at: i * 0.16, cut: 1200 }));
+  }
+  playHit(): void {
+    this.voice({ f: 120, to: 32, type: 'sawtooth', len: 0.55, gain: 0.34, cut: 420 });
+    this.playBubbles(16, 0.05);
+  }
+  playAirWarning(): void {
+    this.voice({ f: 740, len: 0.16, gain: 0.09, wet: 0 });
+    this.voice({ f: 740, len: 0.16, gain: 0.09, at: 0.24, wet: 0 });
+  }
+  /** A humpback phrase: long glides that answer each other. */
+  playWhaleSong(): void {
+    const phrase = [[165, 247, 2.4], [262, 175, 1.9], [147, 330, 2.8], [294, 196, 2.2], [131, 98, 3.4]];
+    let at = 0;
+    for (const [f, to, len] of phrase) {
+      this.voice({ f, to, len, attack: 0.5, gain: 0.13, at, cut: 1100, pan: -0.3 });
+      this.voice({ f: f * 2.01, to: to * 2.01, len, attack: 0.6, gain: 0.035, at, cut: 1500, pan: -0.3 });
+      at += len * 0.86;
     }
   }
 

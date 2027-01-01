@@ -1,11 +1,20 @@
-import type { QualityTier } from '../core/gpuContext';
+import { BESTIARY } from '../gameplay/bestiary';
+import { type GameMode, SPECIES_IDS, type SpeciesId } from '../gameplay/expedition';
+import { GAME_TEXT } from '../i18n/gameText';
+import type { QualityTier } from '../render/engine';
 import { CONDUIT_LORE, DISTRICT_LORE, STELE_LORE } from '../gameplay/loreData';
 import type { QuestProgress } from '../gameplay/questState';
 import type { Locale, LocaleDict } from '../i18n/locales';
 import { DISTRICTS, type DistrictId } from '../world/landmarks';
 
 export type ModalKind = 'none' | 'codex' | 'settings';
-export type CodexTab = 'stelae' | 'conduits' | 'districts';
+export type CodexTab = 'stelae' | 'conduits' | 'districts' | 'species' | 'relics';
+
+export interface CollectionSnapshot {
+  relics: number;
+  scans: ReadonlySet<SpeciesId>;
+  bestRace: number;
+}
 
 export interface SettingsSnapshot {
   tier: QualityTier;
@@ -14,6 +23,7 @@ export interface SettingsSnapshot {
   muted: boolean;
   sensitivity: number;
   headBob: boolean;
+  mode: GameMode;
 }
 
 export interface ModalCallbacks {
@@ -26,6 +36,7 @@ export interface ModalCallbacks {
   onToggleMute: () => void;
   onSetSensitivity: (sens: number) => void;
   onToggleHeadBob: (enabled: boolean) => void;
+  onSetMode: (mode: GameMode) => void;
   onResetProgress: () => void;
   onEnterTour: () => void;
   onReturnToTitle: () => void;
@@ -37,7 +48,7 @@ export class ModalController {
   private locale: Locale;
   private dict: LocaleDict;
   private openKind: ModalKind = 'none';
-  private codexTab: CodexTab = 'stelae';
+  private codexTab: CodexTab = 'species';
   private resetArmed = false;
 
   private lastProgress: QuestProgress = {
@@ -54,7 +65,9 @@ export class ModalController {
     muted: false,
     sensitivity: 1.0,
     headBob: true,
+    mode: 'expedition',
   };
+  private collection: CollectionSnapshot = { relics: 0, scans: new Set(), bestRace: 0 };
 
   constructor(backdrop: HTMLElement, locale: Locale, dict: LocaleDict, callbacks: ModalCallbacks) {
     this.backdrop = backdrop;
@@ -85,8 +98,9 @@ export class ModalController {
     }
   }
 
-  openCodex(progress: QuestProgress, tab?: CodexTab): void {
+  openCodex(progress: QuestProgress, collection: CollectionSnapshot, tab?: CodexTab): void {
     this.lastProgress = progress;
+    this.collection = collection;
     if (tab) this.codexTab = tab;
     this.openKind = 'codex';
     this.resetArmed = false;
@@ -109,14 +123,6 @@ export class ModalController {
     this.backdrop.classList.add('hidden');
     this.backdrop.innerHTML = '';
     this.callbacks.onClose();
-  }
-
-  updateData(progress: QuestProgress, settings: SettingsSnapshot): void {
-    this.lastProgress = progress;
-    this.lastSettings = settings;
-    if (this.openKind !== 'none') {
-      this.render();
-    }
   }
 
   private render(): void {
@@ -156,6 +162,8 @@ export class ModalController {
     }
 
     const tabSpecs: Array<[CodexTab, string]> = [
+      ['species', `${GAME_TEXT[loc].codexSpecies} ${this.collection.scans.size}/${SPECIES_IDS.length}`],
+      ['relics', `${GAME_TEXT[loc].codexRelics} ${this.collection.relics}/30`],
       ['stelae', `${d.codexTabStelae} ${p.discoveredStelae.length}/8`],
       ['conduits', `${d.codexTabConduits} ${awakeCount}/4`],
       ['districts', `${d.codexTabDistricts} ${p.visitedDistricts.length}/8`],
@@ -178,7 +186,47 @@ export class ModalController {
     const grid = document.createElement('div');
     grid.className = 'codex-grid';
 
-    if (this.codexTab === 'stelae') {
+    if (this.codexTab === 'species') {
+      const T = GAME_TEXT[loc];
+      for (const id of SPECIES_IDS) {
+        const e = BESTIARY[id];
+        const known = this.collection.scans.has(id);
+        const item = document.createElement('article');
+        item.className = 'codex-item';
+        const head = document.createElement('div');
+        head.className = 'codex-item-head';
+        const left = document.createElement('div');
+        const t = document.createElement('div');
+        t.className = 'codex-item-title';
+        t.textContent = known ? e.name[loc] : '？？？';
+        const sub = document.createElement('div');
+        sub.className = 'codex-item-sub';
+        sub.textContent = known ? e.latin : '';
+        left.append(t, sub);
+        const badge = document.createElement('span');
+        badge.className = `codex-status${known ? ' is-done' : ''}`;
+        badge.textContent = known ? T.scanned : T.notScanned;
+        head.append(left, badge);
+        const p1 = document.createElement('p');
+        p1.className = 'codex-prose';
+        p1.textContent = known ? e.fact[loc] : `${T.where}: ${e.where[loc]}`;
+        item.append(head, p1);
+        grid.appendChild(item);
+      }
+    } else if (this.codexTab === 'relics') {
+      const T = GAME_TEXT[loc];
+      const item = document.createElement('article');
+      item.className = 'codex-item';
+      const lines = [T.relicProgress(this.collection.relics), ...T.relicRewards.map((r, i) => `${this.collection.relics >= [8, 16, 24, 30][i] ? '◆' : '◇'} ${r}`)];
+      if (this.collection.bestRace > 0) lines.push(T.best(this.collection.bestRace.toFixed(1)));
+      for (const l of lines) {
+        const pr = document.createElement('p');
+        pr.className = 'codex-prose';
+        pr.textContent = l;
+        item.appendChild(pr);
+      }
+      grid.appendChild(item);
+    } else if (this.codexTab === 'stelae') {
       for (const st of STELE_LORE) {
         const decoded = p.discoveredStelae.includes(st.id);
         const item = document.createElement('article');
@@ -365,6 +413,23 @@ export class ModalController {
         b.className = `btn btn-sm${this.locale === loc ? ' btn-primary' : ''}`;
         b.textContent = txt;
         b.addEventListener('click', () => this.callbacks.onSetLocale(loc));
+        ctrl.appendChild(b);
+      }
+    });
+
+    // Mode
+    const T = GAME_TEXT[this.locale];
+    addRow(T.mode, (ctrl) => {
+      for (const [m, txt] of [['expedition', T.modeExpedition], ['relax', T.modeRelax]] as const) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `btn btn-sm${s.mode === m ? ' btn-primary' : ''}`;
+        b.textContent = txt;
+        b.addEventListener('click', () => {
+          this.lastSettings = { ...this.lastSettings, mode: m };
+          this.callbacks.onSetMode(m);
+          this.renderSettings();
+        });
         ctrl.appendChild(b);
       }
     });

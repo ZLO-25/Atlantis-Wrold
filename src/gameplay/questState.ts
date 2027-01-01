@@ -7,7 +7,7 @@ import {
 } from '../world/landmarks';
 import { terrainHeight } from '../world/terrain';
 
-export const QUEST_STORAGE_KEY = 'atlantis_abyssal_epoch_v1';
+export const QUEST_STORAGE_KEY = 'atlantis_abyssal_epoch_v2';
 export const ALL_CONDUITS_MASK = 15;
 
 export interface QuestProgress {
@@ -34,12 +34,6 @@ export interface QuestListeners {
   onDistrictEntered?: (district: DistrictId, isFirstVisit: boolean) => void;
 }
 
-export interface ResonanceResult {
-  awakenedConduits: number[];
-  decodedStelae: number[];
-  astrolabeJustAwakened: boolean;
-}
-
 const VALID_DISTRICTS: ReadonlySet<string> = new Set(DISTRICTS.map((d) => d.id));
 
 interface ResolvedAnchor {
@@ -52,25 +46,25 @@ interface ResolvedAnchor {
 }
 
 const RESOLVED_CONDUITS: ReadonlyArray<ResolvedAnchor> = CONDUITS.map((c) => {
-  const y = c.id === 3 ? terrainHeight(c.x, c.z) + 1.5 : terrainHeight(c.x, c.z);
+  const y = terrainHeight(c.x, c.z);
   return {
     id: c.id,
     key: c.key,
     bit: c.bit,
     x: c.x,
-    y: y + 3.5,
+    y: y + 5.2,
     z: c.z,
   };
 });
 
 const RESOLVED_STELAE: ReadonlyArray<ResolvedAnchor> = STELAE.map((s) => {
-  const y = s.id === 0 ? 0.6 : s.id === 2 ? 4.5 : terrainHeight(s.x, s.z);
+  const y = s.id === 0 ? 0.6 : terrainHeight(s.x, s.z);
   return {
     id: s.id,
     key: s.key,
     bit: 0,
     x: s.x,
-    y: y + 2.4,
+    y: y + 3,
     z: s.z,
   };
 });
@@ -229,7 +223,7 @@ export class QuestStateMachine {
     }
 
     if (this.progress.astrolabeAwakened && this.progress.astrolabeAwakeT < 1) {
-      this.progress.astrolabeAwakeT = cl(this.progress.astrolabeAwakeT + dt * 0.45, 0, 1);
+      this.progress.astrolabeAwakeT = cl(this.progress.astrolabeAwakeT + dt * 0.16, 0, 1);
       if (this.progress.astrolabeAwakeT >= 1) {
         this.save();
       }
@@ -319,93 +313,48 @@ export class QuestStateMachine {
     return { dist: bestDist, pan };
   }
 
-  triggerSonarResonance(playerPos: readonly [number, number, number]): ResonanceResult {
-    const awakenedConduits: number[] = [];
-    const decodedStelae: number[] = [];
-    let changed = false;
-    let astrolabeJustAwakened = false;
-
-    for (const c of RESOLVED_CONDUITS) {
-      if ((this.progress.awakenedBits & c.bit) !== 0) continue;
-      const dist = Math.hypot(playerPos[0] - c.x, playerPos[1] - c.y, playerPos[2] - c.z);
-      if (dist <= 18) {
-        this.progress.awakenedBits |= c.bit;
-        awakenedConduits.push(c.id);
-        changed = true;
-        this.listeners.onConduitAwakened?.(c.id, this.progress.awakenedBits);
-      }
-    }
-
-    for (const s of RESOLVED_STELAE) {
-      const dist = Math.hypot(playerPos[0] - s.x, playerPos[1] - s.y, playerPos[2] - s.z);
-      if (dist <= 15) {
-        const isNew = !this.progress.discoveredStelae.includes(s.id);
-        if (isNew) {
-          this.progress.discoveredStelae.push(s.id);
-          this.progress.discoveredStelae.sort((a, b) => a - b);
-          changed = true;
-        }
-        decodedStelae.push(s.id);
-        if (isNew) {
-          this.listeners.onSteleDecoded?.(s.id);
-        }
-      }
-    }
-
-    if (!this.progress.astrolabeAwakened && this.progress.awakenedBits === ALL_CONDUITS_MASK) {
-      this.progress.astrolabeAwakened = true;
-      astrolabeJustAwakened = true;
-      changed = true;
-      this.listeners.onAstrolabeAwakened?.();
-    }
-
-    if (changed) {
-      this.save();
-    }
-
-    return {
-      awakenedConduits,
-      decodedStelae,
-      astrolabeJustAwakened,
-    };
+  /** A trial was won. Returns false when the conduit was already awake. */
+  awakenConduit(id: number): boolean {
+    const c = RESOLVED_CONDUITS.find((q) => q.id === id);
+    if (!c || (this.progress.awakenedBits & c.bit) !== 0) return false;
+    this.progress.awakenedBits |= c.bit;
+    this.save();
+    this.listeners.onConduitAwakened?.(id, this.progress.awakenedBits);
+    return true;
   }
 
-  interactWithNearest(playerPos: readonly [number, number, number]): ResonanceResult {
+  canAwakenAstrolabe(): boolean {
+    return !this.progress.astrolabeAwakened && this.progress.awakenedBits === ALL_CONDUITS_MASK;
+  }
+
+  awakenAstrolabe(): boolean {
+    if (!this.canAwakenAstrolabe()) return false;
+    this.progress.astrolabeAwakened = true;
+    this.save();
+    this.listeners.onAstrolabeAwakened?.();
+    return true;
+  }
+
+  private decode(id: number): boolean {
+    if (this.progress.discoveredStelae.includes(id)) return false;
+    this.progress.discoveredStelae.push(id);
+    this.progress.discoveredStelae.sort((a, b) => a - b);
+    this.save();
+    this.listeners.onSteleDecoded?.(id);
+    return true;
+  }
+
+  /** Sonar also reads every stele within 15 m. Returns the newly decoded ones. */
+  sonarDecode(playerPos: readonly [number, number, number]): number[] {
+    return RESOLVED_STELAE.filter((s) => Math.hypot(playerPos[0] - s.x, playerPos[1] - s.y, playerPos[2] - s.z) <= 15 && this.decode(s.id)).map((s) => s.id);
+  }
+
+  /** Decode the stele in reach. Returns its id, also when it was read before. */
+  readStele(playerPos: readonly [number, number, number]): number | null {
     const near = this.checkProximity(playerPos);
-    if (!near) {
-      return { awakenedConduits: [], decodedStelae: [], astrolabeJustAwakened: false };
-    }
-
-    if (near.kind === 'conduit') {
-      const awakenedConduits: number[] = [];
-      let astrolabeJustAwakened = false;
-      const bit = 1 << near.id;
-      if ((this.progress.awakenedBits & bit) === 0) {
-        this.progress.awakenedBits |= bit;
-        awakenedConduits.push(near.id);
-        this.listeners.onConduitAwakened?.(near.id, this.progress.awakenedBits);
-        if (!this.progress.astrolabeAwakened && this.progress.awakenedBits === ALL_CONDUITS_MASK) {
-          this.progress.astrolabeAwakened = true;
-          astrolabeJustAwakened = true;
-          this.listeners.onAstrolabeAwakened?.();
-        }
-        this.save();
-      }
-      return { awakenedConduits, decodedStelae: [], astrolabeJustAwakened };
-    }
-
-    const isNew = !this.progress.discoveredStelae.includes(near.id);
-    if (isNew) {
-      this.progress.discoveredStelae.push(near.id);
-      this.progress.discoveredStelae.sort((a, b) => a - b);
-      this.listeners.onSteleDecoded?.(near.id);
-      this.save();
-    }
-    return {
-      awakenedConduits: [],
-      decodedStelae: [near.id],
-      astrolabeJustAwakened: false,
-    };
+    if (near?.kind !== 'stele') return null;
+    this.decode(near.id);
+    return near.id;
   }
 
   resetProgress(): void {
@@ -456,10 +405,7 @@ export class QuestStateMachine {
           )
         : [];
 
-      const astrolabeAwakened =
-        typeof rec.astrolabeAwakened === 'boolean'
-          ? rec.astrolabeAwakened || awakenedBits === ALL_CONDUITS_MASK
-          : awakenedBits === ALL_CONDUITS_MASK;
+      const astrolabeAwakened = rec.astrolabeAwakened === true && awakenedBits === ALL_CONDUITS_MASK;
 
       const astrolabeAwakeT =
         typeof rec.astrolabeAwakeT === 'number' && Number.isFinite(rec.astrolabeAwakeT)
