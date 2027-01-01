@@ -442,6 +442,8 @@ export class AtlantisEngine {
     const gl = this.gl.getContext() as WebGL2RenderingContext;
     if (t.open) {
       gl.endQuery(t.ext.TIME_ELAPSED_EXT);
+      // without this the closing timestamp waits for the next frame, and the reading is the frame interval
+      gl.flush();
       t.busy.push(t.open);
       t.open = null;
     }
