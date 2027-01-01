@@ -227,13 +227,14 @@ async function bootstrap(): Promise<void> {
   /* ---------------------------------------------------------------- world and engine */
   let engine: AtlantisEngine | null = null;
   let world: WorldBundle;
+  let wild: Wildlife;
   let rebuilding = false;
   const t0 = performance.now();
   const fixedScale = flags.scale ?? (flags.pose !== undefined || flags.time !== undefined ? 1 : undefined);
 
   const createEngine = (onProgress?: (r: number) => void): Promise<AtlantisEngine> =>
     AtlantisEngine.create({
-      canvas, world, telemetry, forcedTier: flags.tier, forcedScale: fixedScale, timestamps: !flags.noTimer, onProgress,
+      canvas, world, telemetry, forcedTier: flags.tier, forcedScale: fixedScale, timestamps: !flags.noTimer, cast: wild.creatures, onProgress,
       onLost: () => {
         rebuilding = true;
         recoveryBanner.classList.remove('hidden');
@@ -255,6 +256,7 @@ async function bootstrap(): Promise<void> {
   try {
     if (flags.noGpu) throw new EngineInitError('3D disabled', 'Switched off with ?nogpu=1');
     world = await loadWorld();
+    wild = new Wildlife(new SpatialColliderGrid(world.layout.colliders));
     progress(0.08);
     engine = await createEngine((r) => progress(0.08 + r * 0.92));
   } catch (err) {
@@ -278,7 +280,6 @@ async function bootstrap(): Promise<void> {
   const diver = new DiveController(L.colliders, [0, 6.5, 113], 0, 0.06);
   if (flags.pose !== undefined) diver.snapToPose(flags.pose);
   const quest = new QuestStateMachine();
-  const wild = new Wildlife(new SpatialColliderGrid(L.colliders));
   const game = new Expedition(L, quest, wild);
   const bench = flags.bench ? new Bench() : null;
 

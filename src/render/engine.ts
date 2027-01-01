@@ -96,6 +96,8 @@ export interface EngineOptions {
   forcedTier?: QualityTier;
   forcedScale?: number;
   timestamps?: boolean;
+  /** Everyone who will swim through, so their looks are ready before the first frame. */
+  cast?: ReadonlyArray<Pick<CreatureView, 'kind' | 'tint'>>;
   onProgress?: (ratio: number) => void;
   onLost?: () => void;
   onRestored?: () => void;
@@ -347,16 +349,38 @@ export class AtlantisEngine {
     this.gl.render(this.shadowScene, c);
   }
 
-  /** Compile every program up front, so the first dive does not stutter. */
+  /** Compile every program and upload every model before the first frame, so nothing stalls when it first comes into view. */
   private async warm(): Promise<void> {
+    this.enlist(this.o.cast ?? []);
     this.post.resize(this.rw, this.rh, this.canvasW, this.canvasH);
+    this.drawShadow();
     this.gl.setRenderTarget(this.post.hdr);
-    const hidden = this.scene.children.filter((c) => !c.visible);
-    for (const c of hidden) c.visible = true;
+    const undo: (() => void)[] = [];
+    this.scene.traverse((c) => {
+      if (!c.visible) {
+        c.visible = true;
+        undo.push(() => (c.visible = false));
+      }
+      const g = (c as THREE.Mesh).geometry;
+      if (g instanceof THREE.InstancedBufferGeometry && g.instanceCount === 0) {
+        // one collapsed instance: drivers finish a program only when something is drawn with it
+        g.instanceCount = 1;
+        undo.push(() => (g.instanceCount = 0));
+      }
+    });
+    const lens = this.post.u.uLens.value as THREE.Vector2;
     try {
       await this.gl.compileAsync(this.scene, this.cam);
+      this.gl.setRenderTarget(this.post.hdr);
+      this.gl.clear(true, true, false);
+      this.gl.render(this.scene, this.cam);
+      lens.set(10, 0.01);
+      this.post.u.uBlack.value = 1;
+      this.post.run(NEAR_PLANE, FAR_PLANE, null);
     } finally {
-      for (const c of hidden) c.visible = false;
+      for (const f of undo) f();
+      lens.set(10, 0);
+      this.post.cut();
       this.gl.setRenderTarget(null);
     }
   }
@@ -564,10 +588,7 @@ export class AtlantisEngine {
       }
     }
     this.ringGlow.set(ring, 0.42, 0.75 + 0.25 * Math.sin(t * 4));
-    while (this.animals.length < v.creatures.length) {
-      const c = v.creatures[this.animals.length];
-      this.animals.push(new Animal(this.lib, this.kit, this.scene, c.kind, c.tint));
-    }
+    this.enlist(v.creatures);
     v.creatures.forEach((c, i) => {
       const a = this.animals[i];
       a.pos.set(...c.pos);
@@ -578,6 +599,13 @@ export class AtlantisEngine {
       a.turn = c.turn;
       a.roll = c.roll;
     });
+  }
+
+  private enlist(cast: ReadonlyArray<Pick<CreatureView, 'kind' | 'tint'>>): void {
+    while (this.animals.length < cast.length) {
+      const c = cast[this.animals.length];
+      this.animals.push(new Animal(this.lib, this.kit, this.scene, c.kind, c.tint));
+    }
   }
 
   puff(p: Readonly<V3>, count: number, spread = 0.3, size = 0.05, rise = 14): void {
