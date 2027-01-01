@@ -42,7 +42,7 @@ void main() {
   float rough = 0.94, ao = 0.72 + 0.28 * t.h, h = t.h;
   float steep = smoothstep(0.86, 0.62, gn.y);
   // old streets showing through the sand
-  float town = smoothstep(180.0, 168.0, r) * smoothstep(46.0, 52.0, r);
+  float town = smoothstep(180.0, 168.0, r) * smoothstep(55.0, 60.0, r);
   float fray = (n2 - 0.5) * 7.0 + (n3 - 0.5) * 2.5;            // sand has eaten into the kerbs
   float street = max(smoothstep(10.5, 6.0, min(abs(vP.x), abs(vP.z)) + fray), max(smoothstep(7.5, 3.5, abs(r - 61.0) + fray), smoothstep(6.5, 3.0, abs(r - 104.0) + fray)));
   float pv = smoothstep(0.42, 0.60, patchy * 0.75 + street * 0.30) * town * (1.0 - steep) * smoothstep(-2.5, -0.8, vP.y + 1.0);
@@ -179,14 +179,14 @@ const SURF_FS = /* glsl */ `
 ${COMMON}
 in vec3 vP;
 out vec4 oCol;
-vec2 wave(vec2 p, float t) {
+vec2 wave(vec2 p, float t, float px) {
   vec2 g = vec2(0.0);
   float a = 0.0;
-  for (int i = 0; i < 9; i++) {
-    float f = 0.10 * pow(1.55, float(i));
+  for (int i = 0; i < 12; i++) {
+    float f = 0.10 * pow(1.52, float(i));
     vec2 d = vec2(cos(a), sin(a));
     float ph = dot(p, d) * f + t * sqrt(f * 9.8) * 0.55 + float(i) * 1.7;
-    g += d * cos(ph) * exp(sin(ph) - 1.0) * 0.085 * pow(0.93, float(i));
+    g += d * cos(ph) * exp(sin(ph) - 1.0) * 0.115 * pow(0.87, float(i)) * smoothstep(2.6, 0.9, px * f);   // ripples finer than a pixel fade out
     a += 2.399;
   }
   return g;
@@ -194,19 +194,22 @@ vec2 wave(vec2 p, float t) {
 void main() {
   vec3 d = normalize(vP - uCam);
   float dist = distance(vP, uCam);
-  vec2 g = wave(vP.xz, uTime) * mix(1.0, 0.25, smoothstep(60.0, 420.0, dist));
+  float foot = max(length(dFdx(vP.xz)), length(dFdy(vP.xz)));
+  vec2 g = wave(vP.xz + 2.2 * vec2(vnoise(vec3(vP.xz * 0.06, uTime * 0.05)), vnoise(vec3(vP.zx * 0.06, 7.0 + uTime * 0.05))), uTime, foot);
   vec3 n = normalize(vec3(g.x, -1.0, g.y));
-  vec3 t = refract(d, n, 1.333);
-  vec3 below = waterCol(reflect(d, n), SURF - 6.0) * 0.8;
+  vec3 below = waterCol(reflect(d, n), SURF - 6.0) * 0.72;
+  float ci = sat(dot(d, -n)), k = 1.0 - 1.333 * 1.333 * (1.0 - ci * ci);
   vec3 c = below;
-  if (dot(t, t) > 0.0) {                    // inside Snell's window: sky and sun
-    float ci = sat(dot(d, -n)), ct = sat(dot(t, -n));
+  float rim = smoothstep(-0.06, 0.20 + foot * 0.35, k);             // Snell's window, softened where waves are smaller than a pixel
+  if (rim > 0.0) {
+    float ct = sqrt(max(k, 0.0));
+    vec3 t = normalize(1.333 * d + (1.333 * ci - ct) * n);
     float rs = (1.333 * ci - ct) / (1.333 * ci + ct), rp = (1.333 * ct - ci) / (1.333 * ct + ci);
     float f = 0.5 * (rs * rs + rp * rp);
-    vec3 sky = mix(vec3(0.55, 0.85, 1.0), vec3(0.12, 0.42, 0.85), sat(t.y)) * 1.7;
+    vec3 sky = mix(vec3(0.42, 0.76, 1.0), vec3(0.07, 0.30, 0.72), pow(sat(t.y), 0.7)) * 1.05;
     float s = max(dot(t, normalize(uSun * vec3(1.45, 1.0, 1.45))), 0.0);
-    sky += vec3(1.0, 0.92, 0.75) * (pow(s, 1400.0) * 90.0 + pow(s, 90.0) * 3.2 + pow(s, 9.0) * 0.55);
-    c = mix(sky * (1.0 - uDark * 0.9), below, max(f, 1.0 - smoothstep(0.02, 0.42, ct)));   // the rim of the window melts into the reflection
+    sky += vec3(1.0, 0.95, 0.82) * (pow(s, 1800.0) * 120.0 + pow(s, 260.0) * 7.0 + pow(s, 28.0) * 0.55);
+    c = mix(below, mix(sky * (1.0 - uDark * 0.9), below, f), rim);
   }
   oCol = vec4(fog(c, vP), 1.0);
 }`;
@@ -402,8 +405,9 @@ void main() {
   float beat = 0.85 + 0.15 * sin(uTime * (0.8 + 1.6 * uAwake));
   float heat = sat(a * 0.62), crust = smoothstep(0.30, 0.75, fb(n * 3.1 + uTime * 0.03));
   // dark plates over molten metal; where the plates part the light is white hot
-  vec3 molten = mix(vec3(0.42, 0.035, 0.004), vec3(3.4, 0.62, 0.045), heat) + vec3(3.2, 1.7, 0.30) * pow(heat, 5.0);
-  molten *= mix(1.0, 0.30, crust * (1.0 - heat));
+  float limb = 0.30 + 0.95 * nv;
+  vec3 molten = mix(vec3(1.10, 0.095, 0.006), vec3(5.0, 1.02, 0.07), heat) * limb * mix(1.0, 0.22, crust * (1.0 - heat));
+  molten += vec3(8.0, 3.6, 0.55) * pow(heat, 4.0) * limb + vec3(1.6, 0.34, 0.03) * nv * nv;            // the heart shines through the plates
   vec3 plasma = mix(vec3(0.008, 0.11, 0.21), vec3(0.16, 1.35, 1.75), smoothstep(0.12, 0.85, heat)) + vec3(3.6, 2.7, 1.3) * pow(heat, 6.0);   // awake: sunlight caught in clear water
   vec3 rim = mix(vec3(1.9, 0.40, 0.04), vec3(0.8, 1.9, 2.0), uAwake * 0.8) * pow(1.0 - nv, 2.2);
   vec3 col = (mix(molten, plasma, uAwake * 0.94) + rim) * beat;

@@ -1,6 +1,7 @@
 /** Where everything stands. Pure data: the renderer, the collision grid and the tests all read this. */
 import { PI, TAU, rr } from '../core/math';
 import { CONDUITS, type Collider, STELAE, VEIN } from './landmarks';
+import { HABIT, settle } from './growth';
 import { ABYSS, AMPH, POS, SHIP, terrainHeight } from './terrain';
 
 export interface Item {
@@ -66,6 +67,9 @@ const radial = (a: number): number => -a; // local +x points outward
 /** Column of water a diver always finds free: avenues, the tour path and the plaza axis. */
 const onAvenue = (x: number, z: number, w: number): boolean => Math.min(Math.abs(x), Math.abs(z)) < w && Math.hypot(x, z) < 176;
 
+/** Anemones on the reef by the start, home of the first clownfish a diver meets. */
+export const HERO_ANEMONES: ReadonlyArray<{ x: number; z: number; s: number; hue: number }> = [{ x: 13.2, z: 102.6, s: 1.15, hue: 1 }, { x: 14.5, z: 103.2, s: 0.9, hue: 9 }, { x: 12.3, z: 103.8, s: 0.75, hue: 3 }];
+
 export function buildLayout(): Layout {
   const items: Item[] = [];
   const lights: GlowLight[] = [];
@@ -128,7 +132,7 @@ export function buildLayout(): Layout {
 
   /* ------------------------------------------------------------ hub */
   // columns and ring turn half a bay, so the avenues look straight at the core
-  for (const a of ['rotunda_base', 'rotunda_cols', 'rotunda_ring', 'rotunda_dome']) add(a, 0, 0, 0, a === 'rotunda_cols' || a === 'rotunda_ring' ? PI / 16 : 0, 1, { grow: 0.35, hue: 0.80 });
+  for (const a of ['rotunda_base', 'rotunda_cols', 'rotunda_ring', 'rotunda_dome']) add(a, 0, 0, 0, a === 'rotunda_cols' || a === 'rotunda_ring' ? PI / 16 : 0, 1, { grow: a === 'rotunda_base' ? 0.75 : 0.5, hue: 0.80 });
   cyl(0, -1, 0.5, 0, 48);
   for (let k = 0; k < 4; k++) cyl(0, 0, 1.75 + 1.38 * k, 0, 27.4 - 2.32 * k);
   cyl(0, 5.6, 10.2, 0, 5.2);
@@ -149,7 +153,7 @@ export function buildLayout(): Layout {
       sph(Math.cos(a) * Math.cos(e) * 16.6, 25 + Math.sin(e) * 17.2, Math.sin(a) * Math.cos(e) * 16.6, 2.6);
     }
   }
-  light(0, 24, 0, 0.06, 1.6, 46);
+  light(0, 24, 0, 0.06, 0.7, 46);
   for (let k = 0; k < 16; k++) {
     const a = ((k + 0.5) / 16) * TAU;
     if (Math.min(Math.abs(Math.sin(2 * a)), 1) < 0.25) continue;
@@ -157,7 +161,7 @@ export function buildLayout(): Layout {
     const z = Math.sin(a) * 42.8;
     add('lamp', x, 0.34, z, tang(a), 1, { hue: 0.80, glow: 1.5, grow: 0.3 });
     cyl(x, 0.3, 5, z, 0.7);
-    light(x, 4.6, z, 0.80, 0.85, 24);
+    light(x, 5.4, z, 0.72, 0.6, 24);
   }
   for (let d = 0; d < 4; d++) {
     const a = (d * PI) / 2;
@@ -165,9 +169,9 @@ export function buildLayout(): Layout {
       const R = 38.4;
       const x = Math.cos(a) * R - Math.sin(a) * 12.5 * sg;
       const z = Math.sin(a) * R + Math.cos(a) * 12.5 * sg;
-      const kind = d === 1 && sg === 1 ? 'maiden_b' : d === 3 && sg === -1 ? 'warrior' : (d + (sg > 0 ? 1 : 0)) % 2 ? 'maiden' : 'warrior';
+      const kind = (d + (sg > 0 ? 1 : 0)) % 2 ? 'keeper' : 'steed';
       add(kind, x, 0.42, z, tang(a), 1, { grow: 0.4, hue: 0.8 });
-      cyl(x, 0.4, kind === 'maiden_b' ? 7 : 9, z, 1.5);
+      cyl(x, 0.4, kind === 'steed' ? 8.6 : 9, z, kind === 'steed' ? 2.2 : 2.6);
     }
   }
 
@@ -476,11 +480,6 @@ export function buildLayout(): Layout {
       add('column_s', x + 1.2 * s, y + 0.3 * s, z + 3.2 * s, z, 0.62 * s, { grow: 0.8 });
       add('debris_b', x - 1 * s, y + 0.5 * s, z - 3 * s, z, 0.8 * s, { grow: 0.8 });
     }
-    for (let j = 0; j < 9; j++) {
-      const a = j * 2.4;
-      const q = R * s * 0.72 * Math.sqrt((j + 1) / 9);
-      add(['coral_plate', 'coral_stag', 'coral_fan', 'coral_finger'][j % 4], x + Math.cos(a) * q, y + 0.45 * s, z + Math.sin(a) * q, a, 1 + rr(j, 111), { hue: [1, 4, 6, 5][j % 4], glow: 1 });
-    }
   }
 
   /* ------------------------------------------------------------ rocks, cliffs, arches */
@@ -521,11 +520,18 @@ export function buildLayout(): Layout {
     n++;
   }
 
+  /* ------------------------------------------------------------ portraits */
+  add('bust', 15.5, terrainHeight(15.5, 74) - 1.5, 74, -0.75, 1.15, { pitch: -0.28, roll: 0.30, grow: 0.5 });
+  sph(15.5, terrainHeight(15.5, 74) + 2.6, 74, 3.1);
+  claim(15.5, 74, 5);
+  for (const [x, z, yaw] of [[-9.4, 128, 0], [9.4, 128, 0], [-9.4, 66.5, 0], [9.4, 66.5, 0]] as const) {
+    const y = terrainHeight(x, z);
+    add('lion', x, y - 0.1, z, yaw, 1, { grow: 0.5 });
+    cyl(x, y - 1, y + 3.2, z, 1.35);
+    claim(x, z, 2);
+  }
+
   /* ------------------------------------------------------------ reefs */
-  const CORALS: [string, number, number, number[]][] = [
-    ['coral_stag', 1.0, 1.7, [1, 4, 2, 9, 5]], ['coral_antler', 0.9, 1.6, [4, 0, 2]], ['coral_table', 0.8, 1.9, [0, 3, 5]], ['coral_brain', 0.5, 1.5, [0, 5, 1]],
-    ['coral_fan', 1.0, 2.1, [6, 2, 1, 5]], ['coral_tube', 0.8, 1.5, [2, 5, 6, 9]], ['coral_finger', 0.7, 1.4, [5, 1, 3]], ['coral_plate', 0.9, 1.8, [4, 1, 3, 0]],
-  ];
   let ci = 0;
   /** Corals crowd against masonry but do not grow through it. */
   const walled = (x: number, z: number, pad: number): boolean => {
@@ -539,44 +545,133 @@ export function buildLayout(): Layout {
       return Math.abs(co * dx - si * dz) < c.hx + pad && Math.abs(si * dx + co * dz) < c.hz + pad;
     });
   };
-  const reef = (cx: number, cz: number, R: number, n: number, bias: number): void => {
-    const main = Math.floor(rr(bias, 141) * CORALS.length);
+  const colony = (asset: string, x: number, y: number, z: number, yaw: number, s: number, o: Partial<Item>): void => void add(asset, x, y, z, yaw, s, o);
+  /** A reef head: scanned rock packed with coral, and the broken branches around its foot. */
+  const heads: [number, number, number][] = [];
+  const head = (x: number, z: number, s: number, i: number, share = 0.9): boolean => {
+    const k = ['bommie_a', 'bommie_b', 'bommie_c'][Math.floor(rr(i, 201) * 3)];
+    const w = (k === 'bommie_a' ? 2.9 : k === 'bommie_b' ? 3.7 : 2.1) * s;
+    if (onAvenue(x, z, 6 + w) || walled(x, z, w * 0.72) || heads.some((h) => Math.hypot(h[0] - x, h[1] - z) < (h[2] + w) * 0.62)) return false;
+    heads.push([x, z, w]);
+    const y = foot(x, z, 0, w * 0.6, w * 0.6)[0];
+    const it = add(k, x, y - 0.12 * s, z, rr(i, 202) * 6.28, s, { grow: 0.75 });
+    settle(it, { share, size: [0.24, 0.95], clear: (px, py, pz) => py > terrainHeight(px, pz) + 0.05 }, colony);
+    const h = (k === 'bommie_a' ? 2.3 : k === 'bommie_b' ? 1.9 : 3.0) * s;
+    cyl(x, y - 1, y + h * 0.72, z, w * 0.62);
+    for (let j = 0; j < 7; j++) {
+      const a = j * 2.4 + i;
+      const r = w * (0.86 + 0.5 * rr(i + j, 203));
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      const q = lean(px, pz);
+      add('rubble', px, terrainHeight(px, pz) + 0.005, pz, q.yaw, 1 + 0.9 * rr(i + j, 204), { pitch: q.pitch, hue: 11 });
+    }
+    return true;
+  };
+  /** Keeps the clownfish's corner, and the view into it, open. */
+  const heroes = (x: number, z: number): boolean => HERO_ANEMONES.some((h) => Math.hypot(x - h.x, z - h.z) < 1.25) || Math.hypot(x - 14.3, z - 104.4) < 1.7;
+  const LOW: readonly string[] = ['coral_stag', 'coral_stag', 'coral_bush', 'coral_antler', 'coral_massive', 'coral_plate', 'coral_soft', 'coral_brain', 'sponge_barrel', 'coral_table', 'fronds', 'coral_fan'];
+  const reef = (cx: number, cz: number, R: number, n: number, bias: number, size?: number): void => {
+    const big = size ?? 0.75 + 0.75 * rr(bias, 140);
+    const stood = free(cx, cz, 0) && head(cx, cz, big, bias);
+    if (rr(bias, 139) < 0.55) {
+      const a = rr(bias, 138) * TAU;
+      head(cx + Math.cos(a) * R * 0.95, cz + Math.sin(a) * R * 0.95, big * 0.62, bias + 5000);
+    }
+    const main = Math.floor(rr(bias, 141) * LOW.length);
     for (let j = 0; j < n; j++) {
       const i = ci++;
       const a = j * 2.39996 + bias;
-      const r = R * Math.sqrt((j + 0.4) / n) * (0.8 + 0.4 * rr(i, 142));
+      const r = (stood ? 2.6 * big : 0) + R * 0.8 * Math.sqrt((j + 0.4) / n) * (0.7 + 0.5 * rr(i, 142));
       const x = cx + Math.cos(a) * r;
       const z = cz + Math.sin(a) * r;
-      if (onAvenue(x, z, 5.4)) continue;
-      const [kind, s0, s1, pal] = CORALS[rr(i, 143) < 0.42 ? main : Math.floor(rr(i, 144) * CORALS.length)];
-      const s = (s0 + (s1 - s0) * rr(i, 145)) * (1.15 - 0.45 * (r / R));
-      if (walled(x, z, (kind === 'coral_table' || kind === 'coral_plate' ? 1.5 : 0.8) * s)) continue;
+      if (onAvenue(x, z, 5.4) || heroes(x, z)) continue;
+      const kind = LOW[rr(i, 143) < 0.35 ? main : Math.floor(rr(i, 144) * LOW.length)];
+      const h = HABIT[kind];
+      const rad = (kind === 'sponge_barrel' ? 0.26 + 0.34 * rr(i, 145) : kind === 'fronds' ? 0.3 : 0.42 + 0.75 * rr(i, 145) ** 1.6) * (1.2 - 0.4 * (r / (R + 3)));
+      if (walled(x, z, rad)) continue;
+      const s = rad / h.r;
       const y = terrainHeight(x, z);
-      add(kind, x, y - 0.06 * s, z, rr(i, 146) * 6, s, { hue: pal[Math.floor(rr(i, 147) * pal.length)], pitch: (rr(i, 148) - 0.5) * 0.25, roll: (rr(i, 149) - 0.5) * 0.25 });
-      if (j % 4 === 1) {
-        const kx = x + 1.3 * Math.cos(i);
-        const kz = z + 1.3 * Math.sin(i);
-        const what = ['anemone', 'urchin', 'starfish', 'clam', 'anemone', 'starfish'][Math.floor(rr(i, 150) * 6)];
-        add(what, kx, terrainHeight(kx, kz) - 0.02, kz, i, what === 'clam' ? 0.7 + 0.5 * rr(i, 151) : what === 'anemone' ? 0.9 + 0.8 * rr(i, 152) : 1.1, { hue: what === 'urchin' ? 2 : what === 'starfish' ? [4, 6, 2][i % 3] : what === 'clam' ? 0 : [9, 1, 5, 2][i % 4], glow: what === 'clam' ? 1.2 : 0.55 });
+      add(kind, x, y - h.sink * 0.6 * s, z, rr(i, 146) * 6, s, { hue: h.hues[Math.floor(rr(i, 147) * h.hues.length)], pitch: (rr(i, 148) - 0.5) * 0.25, roll: (rr(i, 149) - 0.5) * 0.25, glow: 0.4 });
+      if (j % 3 === 1) {
+        const kx = x + 1.2 * Math.cos(i);
+        const kz = z + 1.2 * Math.sin(i);
+        const what = ['anemone', 'urchin', 'starfish', 'clam', 'rubble', 'starfish', 'shell', 'rubble'][Math.floor(rr(i, 150) * 8)];
+        add(what, kx, terrainHeight(kx, kz) - 0.01, kz, i, what === 'clam' ? 0.5 + 0.35 * rr(i, 151) : what === 'anemone' ? 0.8 + 0.5 * rr(i, 152) : what === 'rubble' ? 1.3 : 0.9, { hue: what === 'urchin' ? 2 : what === 'starfish' ? [4, 6, 2][i % 3] : what === 'clam' ? 0 : what === 'anemone' ? [3, 1, 9][i % 3] : what === 'rubble' ? 11 : 9, glow: what === 'clam' ? 1.0 : 0.4 });
       }
     }
   };
-  for (let i = 0, n = 0; i < 700 && n < 96; i++) {
+  // the way in: reef heads on both sides of the southern avenue
+  [[-12.5, 101, 1.15], [13.5, 97, 1.3], [-15, 88, 0.95], [16.5, 106, 0.9], [-17, 110, 1.2], [12, 84, 0.8], [-13, 120, 1.0], [15, 118, 1.1]].forEach(([x, z, s], i) => reef(x, z, 5.5, 20, 7100 + i, s));
+  for (const h of HERO_ANEMONES) add('anemone', h.x, terrainHeight(h.x, h.z) - 0.02, h.z, h.x * 3, h.s, { hue: h.hue, glow: 0.4 });
+  for (let i = 0, n = 0; i < 700 && n < 84; i++) {
     const a = rr(i, 161) * TAU;
     const r = 57 + 118 * Math.sqrt(rr(i, 162));
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     if (!free(x, z, -4) || Math.abs(r - 85) < 7 || onAvenue(x, z, 7)) continue;
-    reef(x, z, 3 + 4 * rr(i, 163), 7 + Math.floor(9 * rr(i, 164)), i);
+    reef(x, z, 3 + 4 * rr(i, 163), 6 + Math.floor(6 * rr(i, 164)), i);
     n++;
   }
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 34; i++) {
     const a = i * 2.39996;
-    const r = 37 * Math.sqrt((i + 0.5) / 30);
-    reef(-86 + Math.cos(a) * r, -56 + Math.sin(a) * r, 4.6, 13, 900 + i);
+    const r = 37 * Math.sqrt((i + 0.5) / 34);
+    reef(-86 + Math.cos(a) * r, -56 + Math.sin(a) * r, 4.2, 11, 900 + i);
   }
   for (let i = 0; i < 9; i++) reef(SHIP[0] + Math.cos(i * 0.7) * 19, SHIP[1] + Math.sin(i * 0.7) * 17, 3.6, 8, 950 + i);
   for (let i = 0; i < 7; i++) reef(POS[0] + Math.cos(i * 0.9) * 21, POS[1] + Math.sin(i * 0.9) * 20, 3.4, 8, 970 + i);
+
+  /* life on everything that has stood still */
+  const RUIN = /^(column|entab|arch_[slb]|temple|parapet|bridge|plinth|poseidon|wall|debris|ship|mast|crate|bust|lion|keeper|steed|altar|rotunda_base|rotunda_cols|amphitheater)/;
+  const WILD = /^(rock_|arch_rock|spire_rock|cliff|isle)/;
+  for (const it of items.slice()) {
+    if (it.y < -30) continue;
+    const r = Math.hypot(it.x, it.z);
+    const dry = (x: number, y: number, z: number): boolean => y > terrainHeight(x, z) + 0.12;
+    if (RUIN.test(it.asset)) {
+      const near = it.asset === 'rotunda_base' ? 1 : r < 60 || it.asset.startsWith('rotunda') ? 0.46 : 0.66;
+      const shy = it.asset.startsWith('poseidon') || /^(bust|lion|keeper|steed)$/.test(it.asset);
+      const share = shy ? 0.3 : near;
+      settle(it, { share, size: [0.16, it.asset === 'ship' || it.asset === 'rotunda_base' ? 0.75 : 0.55], ruin: true, shy, clear: (x, y, z) => dry(x, y, z) && !onAvenue(x, z, 4.4) }, colony);
+    } else if (WILD.test(it.asset)) {
+      const far = r > 215;
+      settle(it, { share: far ? 0.12 : it.asset.startsWith('isle') ? 0.5 : 0.62, size: far ? [0.8, 1.9] : it.asset.startsWith('rock_') ? [0.18, 0.62] : [0.35, 1.25], clear: dry }, colony);
+    }
+  }
+
+  /* what the current sweeps together: shell grit and weed across the plaza, rubble at the foot of every column */
+  const litter = (x: number, y: number, z: number, i: number, s: number): void => {
+    const u = rr(i, 191);
+    const what = u < 0.42 ? 'rubble' : u < 0.60 ? 'fronds' : u < 0.70 ? 'coral_bush' : u < 0.78 ? 'coral_massive' : u < 0.84 ? 'coral_soft' : u < 0.89 ? 'starfish' : u < 0.94 ? 'urchin' : 'barnacles';
+    const h = HABIT[what];
+    const k = what === 'rubble' ? 0.9 + 0.9 * rr(i, 192) : what === 'starfish' || what === 'urchin' ? 0.9 : ((0.16 + 0.30 * rr(i, 192) ** 2) / h.r) * s;
+    add(what, x, y - (h ? h.sink * k : 0.01), z, rr(i, 193) * 6, k, { hue: h ? h.hues[Math.floor(rr(i, 194) * h.hues.length)] : what === 'starfish' ? 4 : what === 'urchin' ? 2 : 11, glow: 0.3 });
+  };
+  for (let c = 0; c < 46; c++) {
+    const a = rr(c, 195) * TAU;
+    const r = 29 + 30 * Math.sqrt(rr(c, 196));
+    for (let j = 0; j < 7; j++) {
+      const q = 2.6 * Math.sqrt((j + 0.3) / 7);
+      const x = Math.cos(a) * r + Math.cos(j * 2.4 + c) * q;
+      const z = Math.sin(a) * r + Math.sin(j * 2.4 + c) * q;
+      const d = Math.hypot(x, z);
+      if (d < 27.8 || Math.min(Math.abs(x), Math.abs(z)) < 3.2 || items.some((t) => (t.asset === 'keeper' || t.asset === 'steed' || t.asset === 'lamp') && Math.hypot(t.x - x, t.z - z) < (t.asset === 'lamp' ? 1 : 4.6))) continue;
+      litter(x, d < 47.6 ? 0.5 : terrainHeight(x, z), z, c * 50 + j, 1);
+    }
+  }
+  for (const it of items.slice()) {
+    if (!/^(column|keeper|steed)/.test(it.asset) || it.asset === 'column_f' || it.y < -12) continue;
+    const key = Math.round(it.x * 11 + it.z * 17);
+    const R = it.asset.startsWith('column') ? 1.5 : 4.3;
+    for (let j = 0; j < 4; j++) {
+      const a = rr(key + j, 197) * TAU;
+      const r = R + 1.1 * rr(key + j, 198);
+      const x = it.x + Math.cos(a) * r;
+      const z = it.z + Math.sin(a) * r;
+      if (onAvenue(x, z, 5.2)) continue;
+      litter(x, Math.hypot(x, z) < 47.6 ? 0.5 : terrainHeight(x, z), z, key + j, 1.1);
+    }
+  }
 
   /* kelp forests and seagrass meadows */
   for (let p = 0, n = 0; p < 200 && n < 34; p++) {
@@ -592,7 +687,7 @@ export function buildLayout(): Layout {
       const z = cz + Math.sin(j * 2.4) * 2.7 * Math.sqrt(j);
       const y = terrainHeight(x, z);
       if (y < -9 || onAvenue(x, z, 11)) continue;
-      add(rr(j, p) < 0.6 ? 'kelp' : 'kelp_b', x, y - 0.1, z, rr(j, p + 1) * 6, 0.75 + 0.75 * rr(j, p + 2), { hue: 8 });
+      add(rr(j, p) < 0.6 ? 'kelp' : 'kelp_b', x, y - 0.1, z, -0.51 + (rr(j, p + 1) - 0.5) * 1.1, 0.75 + 0.75 * rr(j, p + 2), { hue: 8 });
     }
   }
   for (let p = 0; p < 150; p++) {
@@ -604,7 +699,7 @@ export function buildLayout(): Layout {
       const q = (2.6 + 2.6 * rr(p, 183)) * Math.sqrt((j + rr(j, p)) / 30);
       const x = cx + Math.cos(j * 2.4 + p) * q;
       const z = cz + Math.sin(j * 2.4 + p) * q;
-      if (onAvenue(x, z, 5) || Math.hypot(x - AMPH[0], z - AMPH[1]) < 36 || Math.hypot(x, z) < 49) continue;
+      if (onAvenue(x, z, 5) || heroes(x, z) || Math.hypot(x - AMPH[0], z - AMPH[1]) < 36 || Math.hypot(x, z) < 49) continue;
       add('seagrass', x, terrainHeight(x, z) - 0.04, z, rr(j, p + 7) * 6, (0.55 + 1.15 * rr(j, p + 8)) * (1.15 - 0.09 * q), { hue: 7 });
     }
   }

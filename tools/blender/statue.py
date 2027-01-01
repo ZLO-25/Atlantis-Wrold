@@ -23,12 +23,6 @@ HERO = {
     'macrodetails/proportions/male-young-maxmuscle-averageweight-idealproportions': .8,
     'torso/torso-muscle-pectoral-incr': .5, 'torso/torso-muscle-dorsi-incr': .5, 'stomach/stomach-tone-incr': .9, 'torso/torso-vshape-incr': .3,
 }
-MAID = {
-    'macrodetails/caucasian-female-young': 1.0, 'macrodetails/universal-female-young-averagemuscle-averageweight': 1.0,
-    'macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions': .9, 'nose/nose-greek-incr': .8,
-}
-
-
 T0 = time.time()
 
 
@@ -499,109 +493,7 @@ def trident(P):
 
 
 # ---------------------------------------------------------------- guardians
-def maiden(P):
-    """Robed caryatid, 9.4 m tall with plinth."""
-    body, h = human(MAID, {
-        'upperarm01.L': (4, 0, -38), 'upperarm01.R': (4, 0, 38), 'lowerarm01.L': (-8, 0, -8), 'lowerarm01.R': (-46, -24, 0),
-        'upperleg01.L': (-9, 0, 0), 'lowerleg01.L': (13, 0, 0), 'neck01': (6, 8, 0), 'spine03': (0, 0, 2)})
-    close_body(body)
-    V = get_v(body)
-    foot = V[:, 2].min()
-    chest = zup(h.joint['spine01____head'])[2] + .1
-    waist = zup(h.joint['spine04____head'])[2] + .3
-    nk = zup(h.joint['neck01____head'])
-    carve(body, .7)
-    V = get_v(body)
-    core = V[(np.abs(V[:, 0]) < 1.62) | (V[:, 2] < waist - 2.4)]
-    skirt = robe(core, waist + .1, foot + .04, .10, .30, 25, .22, 5, c=(0, .1), hem=.03)
-    over = robe(core, chest + 1.05, lambda a: waist - 1.25 - .35 * np.cos(a * 2) - .12 * np.sin(a * 11), .10, .13, 34, .38, 8, c=(0, .1), nz=80, tight=.2)
-    tb = np.linspace(0, TAU, 80)
-    rb = outline(V[np.abs(V[:, 0]) < 1.6], waist, tb, .16, c=(0, .1))
-    belt = roll(np.stack([np.cos(tb) * rb, .1 + np.sin(tb) * rb, np.full(80, waist + .02)], 1), .10, 14, 3, .25, 12)
-    N = get_n(body)
-    ey = np.mean([zup(h.joint[f'eye.{s}____head']) for s in 'LR'], 0)
-    top = V[:, 2].max()
-    X, Y, Z = V.T
-    # hair: scalp raised into combed waves running back to the bun
-    hair = smooth(.40, .62, Z - ey[2] + .10 * np.abs(X)) + smooth(.62, .92, Y - ey[1]) * smooth(nk[2] + .30, nk[2] + .75, Z)
-    hair = np.clip(hair, 0, 1)
-    comb = np.arctan2(X, Z - ey[2] - .1) * 15 + 1.2 * np.sin((Y - ey[1]) * 6)
-    set_v(body, V + N * (hair * (.13 + .085 * pleat(comb, .8)))[:, None])
-    bun = to_obj(tubes([(np.stack([np.cos(t) * .26 * (1 - k * .25), 0 * t + ey[1] + 1.72 + .10 * k, ey[2] + .32 + np.sin(t) * .26 * (1 - k * .25)], 1), np.full(40, .12)) for k in range(4) for t in [np.linspace(0, 6.6, 40)]], 10), 'bun', smooth_angle=0)
-    eyes = []
-    for s in 'LR':
-        e = zup(h.joint[f'eye.{s}____head'])
-        o = to_obj(lathe([(np.cos(a) * .15, np.sin(a) * .15) for a in np.linspace(-np.pi / 2, np.pi / 2, 14)], 20), 'eye', smooth_angle=0)
-        set_v(o, get_v(o) + e + (0, .02, 0))
-        eyes.append(o)
-    ob = fuse([body, skirt, over, belt, bun, *eyes], 'maiden', .036, 1)
-    K = .50
-    v = get_v(ob)
-    v[:, 2] -= foot
-    set_v(ob, v * K + (0, 0, .9))
-    plinth = lambda: to_obj(Geo().merge(block((3.0, 3.0, .5), .6, 1, .03, .12), xform((0, 0, .25))).merge(block((2.5, 2.5, .45), .6, 2, .02, .1, {'-y': (1, .7), '+y': (1, .7), '-x': (1, .7), '+x': (1, .7)}), xform((0, 0, .70))), 'pl', smooth_angle=42)
-    weather(ob, .022, 1.6, 7)
-    full = dup(ob, 'full')
-    decimate(full, 21000)
-    shade(full, 0)
-    full = join([full, plinth()], 'maiden')
-    bake_ao(full, 1.6, 40)
-    P.lods('maiden', full, (None, 5600, 1200))
-    bpy.data.objects.remove(full, do_unlink=True)
-    cut(ob, rough_cutter((9, 9, 9), (0, 0, .9 + (chest - foot) * K + 4.2), (.25, .42, 0), .30, .9, 4))
-    decimate(ob, 15000)
-    shade(ob, 0)
-    ob = join([ob, plinth()], 'maiden_b')
-    bake_ao(ob, 1.6, 40)
-    P.lods('maiden_b', ob, (None, 4200, 900))
-
-
-def warrior(P):
-    """Headless athlete with a cloak over one shoulder, plus a toppled torso."""
-    body, h = human(HERO, {
-        'upperarm01.L': (6, 0, -34), 'lowerarm01.L': (-24, 0, -6), 'upperarm01.R': (-20, 0, 22), 'lowerarm01.R': (-60, 0, 0),
-        'spine04': (0, 0, 4), 'spine02': (0, 8, -7), 'upperleg01.R': (-16, -6, -2), 'lowerleg01.R': (22, 0, 0), 'upperleg01.L': (3, 4, 2)})
-    close_body(body)
-    V = get_v(body)
-    foot = V[:, 2].min()
-    hip = zup(h.joint['upperleg01.L____head'])[2] + .75
-    carve(body)
-    V = get_v(body)
-    knee = zup(h.joint['lowerleg01.L____head'])[2]
-    kilt = robe(V[np.abs(V[:, 0]) < 2.4], hip + .1, lambda a: knee + .7 - .35 * np.cos(a * 2) - .3 * np.sin(a), .08, .24, 24, .30, 9, nz=70)
-    tb = np.linspace(0, TAU, 80)
-    rb = outline(V[np.abs(V[:, 0]) < 1.9], hip + .05, tb, .10)
-    belt = roll(np.stack([np.cos(tb) * rb, np.sin(tb) * rb, np.full(80, hip + .05)], 1), .13, 0, 2, .1, 12)
-    ob = fuse([body, kilt, belt], 'war', .045, 1)
-    K = .52
-    v = get_v(ob)
-    v[:, 2] -= foot
-    set_v(ob, v * K + (0, 0, .9))
-    J = lambda n: (zup(h.joint[n]) - (0, 0, foot)) * K + (0, 0, .9)
-    cut(ob, rough_cutter((5, 5, 5), J('neck02____head') + (0, 0, 2.55), (.2, .2, 0), .16, 1.6, 3))
-    cut(ob, rough_cutter((2.2, 2.6, 2.4), J('lowerarm01.L____head') + (.75, 0, -1.1), (0, .3, 0), .12, 1.6, 7))
-    largest(ob, .04)
-    weather(ob, .025, 1.6, 3)
-    torso = dup(ob, 'torso')
-    plinth = to_obj(Geo().merge(block((3.9, 3.4, .5), .6, 1, .03, .12), xform((0, 0, .25))).merge(block((3.4, 2.9, .45), .6, 2, .02, .1, {'-y': (1, .7), '+y': (1, .7), '-x': (1, .7), '+x': (1, .7)}), xform((0, 0, .70))), 'pl', smooth_angle=42)
-    decimate(ob, 17000)
-    shade(ob, 0)
-    ob = join([ob, plinth], 'warrior')
-    bake_ao(ob, 1.6, 40)
-    P.lods('warrior', ob, (None, 4800, 1000))
-    bpy.data.objects.remove(ob, do_unlink=True)
-    k = J('upperleg01.L____tail')
-    cut(torso, rough_cutter((8, 8, 8), (0, 0, k[2] - 4.4), (.2, .25, 0), .25, 1.2, 14))
-    decimate(torso, 12000)
-    shade(torso, 0)
-    v = get_v(torso) - (0, 0, k[2] + 1.8)
-    M = xform((0, 0, .75), (1.35, .3, .4), 1.25)
-    set_v(torso, v @ M[:3, :3].T + M[:3, 3])
-    bake_ao(torso, 1.6, 40, 0.0)
-    P.lods('torso', torso, (None, 3400, 700))
-
-
-GROUPS = dict(colossus=[poseidon, trident], head=[bearded_head], maiden=[maiden], warrior=[warrior])
+GROUPS = dict(colossus=[poseidon, trident], head=[bearded_head])
 
 if __name__ == '__main__':
     for name in sys.argv[1:] or GROUPS:

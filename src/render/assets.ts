@@ -5,10 +5,10 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { LAYERS } from './glsl';
 
 const PACKS: ReadonlyArray<readonly [string, number]> = [
-  ['arch', 1072], ['city', 993], ['hub', 1582], ['props', 406], ['colossus', 430], ['head', 377], ['maiden', 266], ['warrior', 236],
-  ['coral', 902], ['flora', 387], ['rock', 1195], ['crystal', 493], ['ship', 702], ['fauna', 898], ['fish', 150],
+  ['arch', 1061], ['city', 1243], ['hub', 1534], ['props', 396], ['colossus', 418], ['head', 368],
+  ['coral', 1110], ['growth', 1148], ['fan', 241], ['bommie', 403], ['relic', 614], ['flora', 496], ['rock', 1167], ['crystal', 482], ['ship', 686], ['fauna', 942], ['fish', 183],
 ];
-const TEX_KB = 10400;
+const TEX_KB = 9071;
 
 export interface Lods {
   name: string;

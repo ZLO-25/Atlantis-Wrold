@@ -4,7 +4,7 @@ import { cl } from '../core/math';
 import type { TelemetryTracker } from '../core/telemetry';
 import { CITY_BOX, GLOW_RES, GROUND_RES, RIFT_BOX, type WorldBundle } from '../world/bake';
 import { type RelicKind, hueColor } from '../world/layout';
-import { FISH_SCHOOLS } from '../world/schools';
+import { clownfish, FISH_SCHOOLS } from '../world/schools';
 import { type AssetLibrary, loadAssets } from './assets';
 import { Catalog } from './catalog';
 import { Bubbles, marineSnow, openWater, plasmaCore, seabed, waterSurface } from './environment';
@@ -24,7 +24,6 @@ const SHADOW_SPAN = 200;
 interface TierConfig {
   /** Render size relative to the canvas: starting point, lower and upper bound. */
   scale: [number, number, number];
-  msaa: number;
   tex: number;
   shadow: number;
   defines: Record<string, number>;
@@ -34,9 +33,9 @@ interface TierConfig {
   ground: [number, number];
 }
 export const TIERS: readonly [TierConfig, TierConfig, TierConfig] = [
-  { scale: [0.6, 0.45, 1], msaa: 0, tex: 512, shadow: 2048, defines: { HQ: 0, SHADOW_TAPS: 3, PLIGHTS: 4, AO_TAPS: 5, VOL_STEPS: 9 }, lod: 0.55, fish: 0.35, snow: 700, ground: [70, 96] },
-  { scale: [0.75, 0.5, 1], msaa: 2, tex: 1024, shadow: 2048, defines: { HQ: 1, SHADOW_TAPS: 5, PLIGHTS: 7, AO_TAPS: 7, VOL_STEPS: 14 }, lod: 0.8, fish: 0.65, snow: 1500, ground: [100, 144] },
-  { scale: [0.85, 0.55, 1], msaa: 4, tex: 1024, shadow: 4096, defines: { HQ: 2, SHADOW_TAPS: 8, PLIGHTS: 10, AO_TAPS: 10, VOL_STEPS: 22 }, lod: 1, fish: 1, snow: 2600, ground: [150, 208] },
+  { scale: [0.5, 0.4, 1], tex: 512, shadow: 2048, defines: { HQ: 0, SHADOW_TAPS: 2, PLIGHTS: 4, AO_TAPS: 4, VOL_STEPS: 8 }, lod: 0.55, fish: 0.35, snow: 700, ground: [70, 96] },
+  { scale: [0.6, 0.45, 1], tex: 1024, shadow: 2048, defines: { HQ: 1, SHADOW_TAPS: 4, PLIGHTS: 6, AO_TAPS: 6, VOL_STEPS: 12 }, lod: 0.8, fish: 0.65, snow: 1500, ground: [100, 144] },
+  { scale: [0.67, 0.5, 1], tex: 1024, shadow: 4096, defines: { HQ: 2, SHADOW_TAPS: 5, PLIGHTS: 9, AO_TAPS: 8, VOL_STEPS: 16 }, lod: 1, fish: 1, snow: 2600, ground: [150, 208] },
 ];
 
 export interface CreatureView {
@@ -84,6 +83,9 @@ export interface RenderFrameParams {
   astrolabeAwake: number;
   view: GameView;
   sunDir?: Readonly<V3>;
+  /** Depth of field: focus distance in metres, aperture (0 keeps everything sharp). */
+  focus?: number;
+  aperture?: number;
   frozen?: boolean;
 }
 
@@ -130,6 +132,8 @@ const RELICS: readonly RelicKind[] = ['amphora', 'mask', 'medallion'];
 const RELIC_HUE: Record<RelicKind, number> = { amphora: 0.02, mask: 0.8, medallion: 0.42 };
 const RELIC_SIZE: Record<RelicKind, number> = { amphora: 0.62, mask: 0.95, medallion: 1.15 };
 
+const NUDGE = new THREE.Matrix4();
+
 export class AtlantisEngine {
   readonly gl: THREE.WebGLRenderer;
   readonly adapter: string;
@@ -150,6 +154,10 @@ export class AtlantisEngine {
   private readonly shared: Uniforms;
   private readonly kit: MaterialKit;
   private readonly invVP: THREE.IUniform<THREE.Matrix4> = { value: new THREE.Matrix4() };
+  private readonly prevVP: THREE.IUniform<THREE.Matrix4> = { value: new THREE.Matrix4() };
+  private readonly nowVP = new THREE.Matrix4();
+  private readonly lastPos = new THREE.Vector3(1e9, 0, 0);
+  private readonly jitter = new THREE.Vector2();
   private readonly axes = { uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) } };
   private readonly view: THREE.IUniform<THREE.Vector2> = { value: new THREE.Vector2() };
   private readonly lightVP: THREE.IUniform<THREE.Matrix4> = { value: new THREE.Matrix4() };
@@ -172,6 +180,8 @@ export class AtlantisEngine {
   private ground!: THREE.Mesh;
   private snow!: THREE.Points;
   private simTime = 0;
+  private expo = 1.18;
+  private jumped = true;
   private nextBreath = 2;
 
   private readonly timer: { ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }; free: WebGLQuery[]; busy: WebGLQuery[]; open: WebGLQuery | null } | null;
@@ -225,12 +235,12 @@ export class AtlantisEngine {
 
     this.shared = {
       uTime: { value: 0 }, uCam: { value: this.camPos }, uFwd: { value: new THREE.Vector3(0, 0, -1) }, uVP: { value: new THREE.Matrix4() },
-      uSun: { value: this.sunDir }, uSunCol: { value: new THREE.Vector3(3.75, 3.25, 2.55) },
+      uSun: { value: this.sunDir }, uSunCol: { value: new THREE.Vector3(4.7, 4.0, 3.05) },
       uShadowM: this.lightVP, uShadow: { value: null }, uShadowTexel: { value: 1 / 2048 }, uCaustics: { value: lib.caustics },
       uGlow: { value: glow }, uGlowMin: { value: v3(CITY_BOX.min) }, uGlowInv: { value: inv(CITY_BOX.size) }, uRiftMin: { value: v3(RIFT_BOX.min) }, uRiftInv: { value: inv(RIFT_BOX.size) },
       uGround: { value: ground }, uPL: { value: Array.from({ length: 20 }, () => new THREE.Vector4()) },
       uLamp: { value: new THREE.Vector4() }, uSonar: { value: new THREE.Vector4(0, 0, 0, -1) }, uAwake: { value: 0 }, uDark: { value: 0 },
-      uAlb: { value: lib.albedo }, uNor: { value: lib.normal }, uRelief: { value: lib.relief }, uDiver: { value: this.camPos },
+      uAlb: { value: lib.albedo }, uNor: { value: lib.normal }, uRelief: { value: lib.relief }, uDiver: { value: this.camPos }, uPrevVP: this.prevVP, uDt: { value: 0 }, uFrame: { value: 0 },
     };
     this.kit = new MaterialKit(this.shared, () => TIERS[this.tier].defines);
     const cat = new Catalog(this.kit);
@@ -278,9 +288,9 @@ export class AtlantisEngine {
     bowl?.computeBoundingBox();
     const top = bowl?.boundingBox?.max.y ?? 2;
     this.lamps = L.items.filter((i) => i.asset === 'lamp').map((i) => ({ p: [i.x, i.y + top * i.s, i.z], q: ((Math.atan2(i.z, i.x) / 1.5708 + 4) | 0) % 4 }));
-    this.fish = new FishSchools(lib, this.kit, this.scene, FISH_SCHOOLS);
+    this.fish = new FishSchools(lib, this.kit, this.scene, [...FISH_SCHOOLS, ...clownfish(L.items.filter((i) => i.asset === 'anemone'))]);
     this.lib = lib;
-    this.post = new PostChain(gl, this.kit, this.invVP);
+    this.post = new PostChain(gl, this.kit, this.invVP, this.prevVP);
     this.buildShadowTarget();
 
     const raw = gl.getContext() as WebGL2RenderingContext;
@@ -339,7 +349,7 @@ export class AtlantisEngine {
 
   /** Compile every program up front, so the first dive does not stutter. */
   private async warm(): Promise<void> {
-    this.post.resize(this.rw, this.rh, TIERS[this.tier].msaa);
+    this.post.resize(this.rw, this.rh, this.canvasW, this.canvasH);
     this.gl.setRenderTarget(this.post.hdr);
     const hidden = this.scene.children.filter((c) => !c.visible);
     for (const c of hidden) c.visible = true;
@@ -389,7 +399,7 @@ export class AtlantisEngine {
     this.rw = Math.max(32, Math.round((this.canvasW * this.scale) / 2) * 2);
     this.rh = Math.max(32, Math.round((this.canvasH * this.scale) / 2) * 2);
     this.view.value.set(this.rw, this.rh);
-    this.post.resize(this.rw, this.rh, TIERS[this.tier].msaa);
+    this.post.resize(this.rw, this.rh, this.canvasW, this.canvasH);
   }
 
   /** Steer resolution toward the frame budget, and drop a tier when that is not enough. */
@@ -487,6 +497,11 @@ export class AtlantisEngine {
         out[i * 2 + 1].set(l.c[0], l.c[1], l.c[2], 0);
       } else out[i * 2].w = 0;
     }
+  }
+
+  /** Forget accumulated frames before a cut. */
+  cut(): void {
+    this.lastPos.x = 1e9;
   }
 
   private animate(v: GameView, awake: number, t: number): void {
@@ -605,8 +620,21 @@ export class AtlantisEngine {
     cam.matrixWorldAutoUpdate = false;
     const vp = s.uVP.value as THREE.Matrix4;
     vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    this.invVP.value.copy(vp).invert();
     this.frustum.setFromProjectionMatrix(vp);
+    // a jump of the camera makes the earlier frames worthless
+    this.jumped = this.camPos.distanceTo(this.lastPos) > 2.5;
+    if (this.jumped) {
+      this.post.cut();
+      this.nowVP.copy(vp);
+    }
+    this.lastPos.copy(this.camPos);
+    this.prevVP.value.copy(this.nowVP);
+    this.nowVP.copy(vp);
+    this.post.nudge(this.jitter);
+    vp.premultiply(NUDGE.makeTranslation(this.jitter.x, this.jitter.y, 0));
+    this.invVP.value.copy(vp).invert();
+    s.uDt.value = q.frozen ? 0 : q.dtSec;
+    s.uFrame.value = this.frames % 64;
     const focal = cam.projectionMatrix.elements[5];
 
     if (!q.frozen) this.fish.update(Math.min(q.dtSec, 0.05), q.timeSec, v.threats);
@@ -631,8 +659,13 @@ export class AtlantisEngine {
     const u = this.post.u;
     u.uHurt.value = v.hurt;
     u.uBlack.value = v.black;
-    u.uExpo.value = 1.18 + 0.7 * v.dark;
-    this.post.run(NEAR_PLANE, FAR_PLANE, null, this.canvasW, this.canvasH);
+    // the eye narrows when it looks into the sun, and takes a moment to open again
+    const glare = cl((q.camFwd[0] * this.sunDir.x + q.camFwd[1] * this.sunDir.y + q.camFwd[2] * this.sunDir.z - 0.45) / 0.5, 0, 1);
+    const want = (1.18 + 0.7 * v.dark) * (1 - 0.42 * glare * glare * (3 - 2 * glare) * (1 - v.dark));
+    this.expo = q.frozen || this.jumped ? want : this.expo + (want - this.expo) * (1 - Math.exp(-q.dtSec * 2.2));
+    u.uExpo.value = this.expo;
+    u.uLens.value.set(q.focus ?? 10, q.aperture ?? 0);
+    this.post.run(NEAR_PLANE, FAR_PLANE, null);
     this.endTimer(performance.now() / 1000);
     if (!this.timer) this.govern(Math.min(q.rafDeltaMs, 120) * 0.68, performance.now() / 1000);
     this.o.telemetry.recordFrame({

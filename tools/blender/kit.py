@@ -417,7 +417,10 @@ class Pack:
         lp[li] = np.repeat(tp, 3)
         pv = V[lv]
         col = np.stack([ao[lv], face['metal'][lp], face['glow'][lp], np.round(face['relief'][lp]) / 8], 1)
-        if paint is not None:
+        if getattr(paint, 'uv', False):          # the growth gradient travelled in the UVs
+            col = paint(pv, cn, col, uv)
+            uv = np.zeros_like(uv)
+        elif paint is not None:
             col = paint(pv, cn, col)
         col8 = np.clip(col * 255 + 0.5, 0, 255).astype(np.uint8)
         # game space: x, z, -y

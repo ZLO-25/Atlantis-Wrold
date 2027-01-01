@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../core/math';
 import { BESTIARY } from '../gameplay/bestiary';
 import { AIR_SECONDS, ALTAR_HOLD, Expedition, type GameEvent, RACE_SECONDS, SPECIES_IDS, type Tick } from '../gameplay/expedition';
-import { DiveController, SpatialColliderGrid, computeMantaWorldPos, getTourCamera } from '../gameplay/physics';
+import { DiveController, SpatialColliderGrid, computeMantaWorldPos } from '../gameplay/physics';
 import { QuestStateMachine } from '../gameplay/questState';
+import { TAKES, TOUR_DURATION_SEC, getTourCamera } from '../gameplay/tour';
 import { SHARKS, Wildlife, noticeRadius } from '../gameplay/wildlife';
 import { GAME_TEXT } from '../i18n/gameText';
 import { GLOW_RES, GROUND_RES, bakeWorld } from '../world/bake';
-import { DISTRICTS, MANTAS, TOUR_DURATION_SEC, TOUR_POSES } from '../world/landmarks';
+import { DISTRICTS, MANTAS, TOUR_POSES } from '../world/landmarks';
+import { HERO_ANEMONES } from '../world/layout';
 import { terrainHeight } from '../world/terrain';
 
 const world = bakeWorld();
@@ -88,13 +90,38 @@ describe('world bundle', () => {
     }
   });
 
+  it('points the close-up of the film at the clownfish by the start', () => {
+    const c = getTourCamera(TAKES[0].sec + 3);
+    expect(c.macro).toBe(true);
+    expect(Math.min(...HERO_ANEMONES.map((h) => Math.hypot(c.target[0] - h.x, c.target[2] - h.z)))).toBeLessThan(0.4);
+    expect(c.focus).toBeGreaterThan(0.5);
+    expect(c.focus).toBeLessThan(3);
+  });
+
   it('keeps the film camera and every warp point out of the stone', () => {
     const push = (p: readonly number[], r: number): number => {
       const q: Vec3 = [p[0], p[1], p[2]];
       grid.resolvePlayerCollisions(q, [0, 0, 0], r);
       return gap(q, [p[0], p[1], p[2]]);
     };
-    for (let t = 0; t <= TOUR_DURATION_SEC; t += 0.1) expect(push(getTourCamera(t).pos, 1.6), `tour at ${t.toFixed(1)} s`).toBeLessThan(0.01);
+    for (let t = 0; t <= TOUR_DURATION_SEC; t += 0.1) {
+      const c = getTourCamera(t);
+      if (c.macro) {                                  // a close-up hugs the sand, which the diver's own floor margin would forbid
+        const q: Vec3 = [...c.pos];
+        grid.resolvePlayerCollisions(q, [0, 0, 0], 0.3);
+        expect(Math.hypot(q[0] - c.pos[0], q[2] - c.pos[2]), `close-up at ${t.toFixed(1)} s`).toBeLessThan(0.01);
+      } else expect(push(c.pos, 1.6), `tour at ${t.toFixed(1)} s`).toBeLessThan(0.01);
+    }
+    // animals keep swimming between films, so a take may start anywhere on their round
+    const wild = new Wildlife();
+    for (let sim = 0; sim < 240; sim += 1.5) {
+      wild.update(1.5, sim, null);
+      let from = 0;
+      for (const k of TAKES) {
+        if (k.on) for (const u of [0.01, 0.5, 0.99]) expect(push(getTourCamera(from + u * k.sec, (kind, i) => wild.creatures.filter((c) => c.kind === kind)[i]).pos, 0.8), `${k.on[0]} at ${sim} s`).toBeLessThan(0.01);
+        from += k.sec;
+      }
+    }
     for (const d of DISTRICTS) expect(push(d.pose, 1.6), d.id).toBeLessThan(0.01);
     for (const p of TOUR_POSES) expect(push(p, 1.6)).toBeLessThan(0.01);
     for (let i = 0; i < MANTAS.length; i++) for (let t = 0; t < 200; t += 0.5) expect(push(computeMantaWorldPos(i, t), 1.5), `manta ${i} at ${t} s`).toBeLessThan(0.05);

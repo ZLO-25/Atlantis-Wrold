@@ -192,25 +192,3 @@ export const TOUR_POSES: ReadonlyArray<readonly [number, number, number, number,
   [-95, -77, -261, -74, -88, -238],
   [0, 54, 138, 0, 28, 0],
 ];
-
-// 15 keyframes -> 14 segments * 5s = 70s cinematic tour (preserving round-5 Poseidon clearance + diving into -95m Abyss)
-export const FK: ReadonlyArray<number> = [
-  0, 7, 92, 0, 26, 0,
-  -2, 9, 59, 0, 24, 0,
-  13, 12, 29, 0, 18, 0,
-  26, 20, -13, 0, 20, 0,
-  30, 34, -52, 57, 26, -100,
-  112, 26, -62, 57, 22, -100,
-  90, 29, -30, 104, 10, 10,
-  92, 19, 62, 62, -4, 104,
-  64, 27, 112, 0, 12, 96,
-  -38, 31, 106, -113, 6, 113,
-  -61, 38, 89, -113, 8, 113,
-  -79, 16, 38, -80, 3, -50,
-  -60, 36, -170, -80, -62, -246,
-  -94, -75, -260, -75, -88, -240,
-  -84, 46, -186, 0, 22, 0,
-];
-
-export const TOUR_KEYFRAME_COUNT = 15;
-export const TOUR_DURATION_SEC = (TOUR_KEYFRAME_COUNT - 1) * 5;

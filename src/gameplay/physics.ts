@@ -1,17 +1,13 @@
 import {
   type Vec3,
   cl,
-  cromPoints,
   crossv,
   mix,
   nrmz,
 } from '../core/math';
 import {
   type Collider,
-  FK,
   MANTAS,
-  TOUR_DURATION_SEC,
-  TOUR_KEYFRAME_COUNT,
   TOUR_POSES,
 } from '../world/landmarks';
 import { terrainHeight } from '../world/terrain';
@@ -49,26 +45,6 @@ export interface CameraBasis {
   up: Vec3;
   fovScale: number;
 }
-
-export interface TourCameraState {
-  pos: Vec3;
-  target: Vec3;
-  fwd: Vec3;
-  right: Vec3;
-  up: Vec3;
-}
-
-const FK_CAM_PTS: ReadonlyArray<Vec3> = Array.from({ length: TOUR_KEYFRAME_COUNT }, (_, i) => [
-  FK[i * 6],
-  FK[i * 6 + 1],
-  FK[i * 6 + 2],
-]);
-
-const FK_TGT_PTS: ReadonlyArray<Vec3> = Array.from({ length: TOUR_KEYFRAME_COUNT }, (_, i) => [
-  FK[i * 6 + 3],
-  FK[i * 6 + 4],
-  FK[i * 6 + 5],
-]);
 
 export function computeMantaWorldPos(mantaIdx: number, t: number): Vec3 {
   const m = MANTAS[mantaIdx];
@@ -115,17 +91,6 @@ export function currentForce(pos: readonly [number, number, number], t: number):
   const waveZ = Math.cos(pos[0] * 0.03 - t * 0.37) * 0.48;
 
   return [tx + waveX, waveY, tz + waveZ];
-}
-
-export function getTourCamera(t: number): TourCameraState {
-  const tLoop = ((t % TOUR_DURATION_SEC) + TOUR_DURATION_SEC) % TOUR_DURATION_SEC;
-  const pos = cromPoints(FK_CAM_PTS, tLoop, 5);
-  const target = cromPoints(FK_TGT_PTS, tLoop, 5);
-  const fwd = nrmz([target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]]);
-  const upRef: Vec3 = Math.abs(fwd[1]) > 0.96 ? [0, 0, -1] : [0, 1, 0];
-  const right = nrmz(crossv(fwd, upRef));
-  const up = nrmz(crossv(right, fwd));
-  return { pos, target, fwd, right, up };
 }
 
 export class SpatialColliderGrid {

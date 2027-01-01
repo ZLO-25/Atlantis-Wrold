@@ -27,13 +27,16 @@ uniform vec4 uLamp;          // rgb colour * intensity, beam tightness
 uniform vec4 uSonar;         // origin, radius
 uniform float uAwake;
 uniform float uDark;         // 0 day .. 1 abyssal night
+uniform mat4 uPrevVP;        // last frame's view, for motion
+uniform float uDt;
+uniform float uFrame;        // turns the noise a little every frame so the frames average out
 
 #define PI 3.14159265
 #define SURF 90.0
 #ifdef VS
 #define FRAG vec2(0.0)
 #else
-#define FRAG gl_FragCoord.xy
+#define FRAG (gl_FragCoord.xy + 5.588238 * uFrame)
 #endif
 
 float sat(float x) { return clamp(x, 0.0, 1.0); }
@@ -45,11 +48,16 @@ float vnoise(vec3 p) {
   return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
+/** Screen distance a point covered by its own motion, on top of the camera's. */
+vec2 drift(vec3 now, vec3 was) {
+  vec4 a = uPrevVP * vec4(now, 1.0), b = uPrevVP * vec4(was, 1.0);
+  return (b.xy / b.w - a.xy / a.w) * 0.5;
+}
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
 /* ---- water ---------------------------------------------------------- */
-const vec3 SIGMA = vec3(0.0340, 0.0142, 0.0100);   // extinction along the view ray, 1/m
-const vec3 KD = vec3(0.0098, 0.0052, 0.0042);      // loss of daylight with depth, 1/m
+const vec3 SIGMA = vec3(0.0540, 0.0200, 0.0112);   // extinction along the view ray, 1/m
+const vec3 KD = vec3(0.0088, 0.0060, 0.0042);      // loss of daylight with depth, 1/m
 
 vec3 daylight(float y) { return exp(-KD * max(0.0, SURF - y)); }
 
@@ -57,9 +65,9 @@ vec3 daylight(float y) { return exp(-KD * max(0.0, SURF - y)); }
 vec3 waterCol(vec3 d, float y) {
   float yy = clamp(y + d.y * 42.0, -110.0, SURF);
   float up = sat(d.y * 0.5 + 0.5);
-  vec3 e = mix(vec3(0.010, 0.050, 0.255), vec3(0.062, 0.430, 0.540), pow(up, 2.25)) * daylight(yy);
+  vec3 e = mix(vec3(0.0030, 0.014, 0.090), vec3(0.024, 0.235, 0.580), pow(up, 2.3)) * daylight(yy);
   float m = max(dot(d, uSun), 0.0);
-  e += uSunCol * daylight(yy) * vec3(0.055, 0.13, 0.15) * (0.30 * pow(m, 5.0) + 0.75 * pow(m, 26.0));
+  e += uSunCol * daylight(yy) * vec3(0.035, 0.105, 0.15) * (0.20 * pow(m, 5.0) + 0.42 * pow(m, 40.0));
   float deep = smoothstep(-6.0, -72.0, y);
   return mix(e, e * vec3(0.16, 0.10, 0.22) + vec3(0.0012, 0.0042, 0.0115), deep);
 }
@@ -84,23 +92,30 @@ float sunShadow(vec3 p, vec3 n) {
   return r / float(SHADOW_TAPS);
 }
 vec2 causUv(vec3 p) { return (p.xz - uSun.xz / uSun.y * p.y) / 10.5 + vec2(uTime * 0.004, uTime * 0.0025); }
+/** Two nets of light at unlike scales and angles. Their product breaks into short bright threads, soft where the water is deep. */
+#ifdef VS
+float net(vec3 p, float b) { return textureLod(uCaustics, p, b + 1.0).r; }
+#else
+float net(vec3 p, float b) { return texture(uCaustics, p, b).r; }
+#endif
 vec3 caustics(vec3 p) {
-  float f = fract(uTime / 6.5) * 32.0, k = floor(f), w = f - k;
-  float k2 = mod(k + 1.0, 32.0);
-  vec2 uv = causUv(p);
+  float f = fract(uTime / 6.5) * 32.0, k = floor(f), w = f - k, k2 = mod(k + 1.0, 32.0);
+  vec2 uv = causUv(p), u1 = uv * 1.55, u2 = mat2(0.80, 0.60, -0.60, 0.80) * uv * 2.65 + vec2(0.37, 0.61);
+  float soft = 0.15 + 0.75 * smoothstep(SURF - 20.0, 0.0, p.y);
   #if HQ == 2
-    vec2 e = uSun.xz * 0.0035;
-    vec3 a = vec3(texture(uCaustics, vec3(uv - e, k)).r, texture(uCaustics, vec3(uv, k)).r, texture(uCaustics, vec3(uv + e, k)).r);
-    vec3 b = vec3(texture(uCaustics, vec3(uv - e, k2)).r, texture(uCaustics, vec3(uv, k2)).r, texture(uCaustics, vec3(uv + e, k2)).r);
+    vec2 e = uSun.xz * 0.0019;
+    vec3 a = vec3(net(vec3(u1 - e, k), soft), net(vec3(u1, k), soft), net(vec3(u1 + e, k), soft));
+    vec3 b = vec3(net(vec3(u1 - e, k2), soft), net(vec3(u1, k2), soft), net(vec3(u1 + e, k2), soft));
     vec3 c = mix(a, b, w);
   #else
-    vec3 c = vec3(mix(texture(uCaustics, vec3(uv, k)).r, texture(uCaustics, vec3(uv, k2)).r, w));
+    vec3 c = vec3(mix(net(vec3(u1, k), soft), net(vec3(u1, k2), soft), w));
   #endif
-  float g = texture(uCaustics, vec3(uv.yx * 0.22 + 0.37, k)).r;     // slow swell brightens and dims whole patches
-  float fine = texture(uCaustics, vec3(uv * 2.3 + vec2(0.21, 0.67), k2)).r;   // a second, smaller net breaks the even mesh
-  c = c * c * (2.2 + 9.0 * fine * fine);
-  float near = exp(-distance(p, uCam) * 0.022);                      // far away the net blurs into plain light
-  return mix(vec3(1.0), c, (0.16 + 0.46 * near) * smoothstep(0.05, 0.55, g + 0.18)) * (0.60 + 1.0 * g * g * 6.0 * 0.45);
+  float fine = mix(net(vec3(u2, k2), soft), net(vec3(u2, mod(k + 2.0, 32.0)), soft), w);
+  float swell = net(vec3(uv.yx * 0.19 + 0.37, k), 3.0);     // long waves brighten and dim whole patches
+  c = c * (0.55 + 2.6 * fine) * 2.3;
+  c = c * c * 0.62 + c * 0.30;
+  float near = exp(-distance(p, uCam) * 0.020);                      // far away the net blurs into plain light
+  return mix(vec3(1.0), c, 0.18 + 0.46 * near) * (0.60 + 1.60 * swell);
 }
 
 /* ---- glow of crystals, runes and the core ---------------------------- */
@@ -145,7 +160,7 @@ vec3 shade(Surf s) {
   vec3 c = dif * sun * nw + spec(s.n, v, uSun, f0, s.rough) * sun * 2.2;
   // skylight from the surface, bounce from the sand
   float up = s.n.y * 0.5 + 0.5;
-  vec3 amb = day * night * mix(vec3(0.165, 0.255, 0.245), vec3(0.42, 0.80, 0.92), pow(up, 1.65)) + vec3(0.0035, 0.0065, 0.013) + uDark * smoothstep(-20.0, -60.0, s.p.y) * vec3(0.020, 0.060, 0.115) * (0.35 + 1.3 * up);
+  vec3 amb = day * night * mix(vec3(0.105, 0.150, 0.205), vec3(0.34, 0.57, 0.87), pow(up, 1.4)) + vec3(0.0035, 0.0065, 0.013) + uDark * smoothstep(-20.0, -60.0, s.p.y) * vec3(0.020, 0.060, 0.115) * (0.35 + 1.3 * up);
   vec3 r = reflect(-v, s.n);
   float fres = 0.6 * pow(1.0 - max(dot(s.n, v), 0.0), 5.0); // water hides most of the glance
   vec3 F = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * fres;
@@ -160,6 +175,21 @@ vec3 shade(Surf s) {
   if (dot(g0, vec3(1.0)) > 0.002) {
     vec3 g1 = glowVol(s.p + s.n * 4.2 + r * 2.0 * s.metal);
     c += (mix(g0, g1, 0.55)) * (dif * 0.95 + F * 0.8) * (0.35 + 0.65 * s.ao);
+  }
+  // the burning core: a fire among sixteen columns, which lay their shadows across the plaza
+  vec3 lc = vec3(0.0, 14.2, 0.0) - s.p;
+  float dc = dot(lc, lc);
+  if (dc < 2500.0) {
+    float d = sqrt(dc), rc = length(s.p.xz);
+    lc /= d;
+    vec3 e = mix(vec3(92.0, 27.0, 3.9), vec3(11.0, 38.0, 46.0), uAwake) * (0.92 + 0.08 * sin(uTime * 1.1) * sin(uTime * 2.7)) * smoothstep(2500.0, 400.0, dc) / (1.0 + dc * 0.026) * exp(SIGMA * (0.62 * min(dist, 48.0) - 0.45 * d));      // a fire this hot carries through the water, so part of the loss on the way to the eye is given back
+    if (rc > 15.0) {
+      float k = abs(fract(atan(s.p.z, s.p.x) * 2.546479) - 0.5) * 0.3927;
+      float pen = 0.010 + 0.0016 * max(rc - 17.0, 0.0);
+      e *= mix(smoothstep(0.085 - pen, 0.085 + pen, k), 1.0, smoothstep(17.6, 15.6, rc));
+      e *= smoothstep(25.0, 22.0, s.p.y);
+    }
+    c += e * (dif * sat((dot(s.n, lc) + 0.25 + s.wrap) / (1.25 + s.wrap)) * (0.35 + 0.65 * s.ao) + spec(s.n, v, lc, f0, max(s.rough, 0.3)));
   }
   // lights near the diver
   for (int i = 0; i < PLIGHTS; i++) {

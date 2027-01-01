@@ -27,7 +27,7 @@ export const BESTIARY: Readonly<Record<SpeciesId, SpeciesEntry>> = {
     fact: { 'zh-TW': '黑色條紋遮住真正的眼睛，尾端的黑斑像一隻假眼，讓掠食者咬錯方向。', en: 'A dark band hides the real eye while a spot near the tail imitates one, so attackers often strike the wrong end.' },
   },
   anthias: {
-    name: { 'zh-TW': '花鱸', en: 'Anthias' }, latin: 'Pseudanthias sp.',
+    name: { 'zh-TW': '海金魚', en: 'Anthias' }, latin: 'Pseudanthias sp.',
     where: { 'zh-TW': '成群停在珊瑚上方', en: 'In clouds just above the coral' },
     fact: { 'zh-TW': '出生時全是雌魚。群裡的雄魚消失後，最強壯的雌魚會在幾週內變成雄魚。', en: 'All of them are born female. When the resident male disappears, the dominant female turns into a male within weeks.' },
   },
@@ -81,5 +81,20 @@ export const BESTIARY: Readonly<Record<SpeciesId, SpeciesEntry>> = {
     name: { 'zh-TW': '座頭鯨', en: 'Humpback whale' }, latin: 'Megaptera novaeangliae',
     where: { 'zh-TW': '在城市高處繞行', en: 'Circling high above the city' },
     fact: { 'zh-TW': '胸鰭約有身長的三分之一。只有雄鯨會唱長歌，同一片海域的鯨魚會唱同一首，而且每年慢慢改編。', en: 'Its flippers are about a third of its body length. Only males sing the long songs, and whales of one region share a tune that changes a little every year.' },
+  },
+  clown: {
+    name: { 'zh-TW': '小丑魚', en: 'Clownfish' }, latin: 'Amphiprion ocellaris',
+    where: { 'zh-TW': '礁石上的海葵叢裡', en: 'Among the anemones on the reef' },
+    fact: { 'zh-TW': '體表黏液讓海葵的刺細胞認不出牠是外人。一叢海葵裡最大的那隻是雌魚，牠一旦消失，體型第二的雄魚會變成雌魚接手。', en: 'A coat of mucus keeps the anemone from treating it as food. The largest fish in an anemone is the female. If she disappears, the biggest male turns into a female and takes over.' },
+  },
+  idol: {
+    name: { 'zh-TW': '角蝶魚', en: 'Moorish idol' }, latin: 'Zanclus cornutus',
+    where: { 'zh-TW': '南大道兩側的礁石', en: 'The reef heads along the south avenue' },
+    fact: { 'zh-TW': '背上的白色長飄帶是背鰭拉長而成。牠是鐮魚科唯一還活著的成員，用長嘴從縫隙裡挑海綿吃。', en: 'The long white pennant is a stretched part of its dorsal fin. It is the only living member of its family and picks sponges out of crevices with its narrow snout.' },
+  },
+  nettle: {
+    name: { 'zh-TW': '太平洋海刺水母', en: 'Pacific sea nettle' }, latin: 'Chrysaora fuscescens',
+    where: { 'zh-TW': '城市上方陽光照得到的水層', en: 'The sunlit water above the city' },
+    fact: { 'zh-TW': '細長觸手上的刺細胞負責麻痺獵物，再由蕾絲般的口腕慢慢送進嘴裡。觸手可以長到四公尺以上。', en: 'Stinging cells on the long tentacles stun its prey, and the frilled arms then pass the meal up to the mouth. The tentacles can grow to more than four metres.' },
   },
 };

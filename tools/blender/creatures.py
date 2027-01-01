@@ -106,7 +106,7 @@ def flex(fn=None, glow=None):
 # ---------------------------------------------------------------- reef fish
 SPECIES = {
     # length, top, bottom, half width, tail (span, fork), dorsal and anal (start, end, height, trailing lift), eye (s, z, r)
-    'fish_tang': dict(L=.30, top=[(0, .0), (.06, .10), (.25, .25), (.5, .27), (.75, .18), (.9, .06), (1, .045)], bot=[(0, -.02), (.08, -.10), (.3, -.24), (.5, -.25), (.75, -.17), (.9, -.05), (1, -.04)], wid=[(0, .01), (.1, .045), (.35, .085), (.6, .07), (.85, .025), (1, .012)], tail=(.26, .35), dorsal=(.24, .90, .10, .5), anal=(.45, .90, .09, .5), eye=(.15, .10, .026), pec=.13),
+    'fish_tang': dict(L=.30, top=[(0, -.01), (.05, .055), (.14, .125), (.30, .195), (.5, .215), (.72, .155), (.88, .060), (1, .040)], bot=[(0, -.035), (.06, -.080), (.18, -.145), (.35, -.195), (.52, -.200), (.73, -.140), (.88, -.052), (1, -.036)], wid=[(0, .01), (.1, .045), (.35, .085), (.6, .07), (.85, .025), (1, .012)], tail=(.27, .45), dorsal=(.22, .90, .075, .35), anal=(.42, .90, .070, .35), eye=(.14, .065, .024), pec=.13),
     'fish_angel': dict(L=.34, top=[(0, .01), (.07, .11), (.25, .29), (.5, .34), (.78, .22), (.92, .07), (1, .055)], bot=[(0, -.02), (.1, -.13), (.3, -.27), (.55, -.30), (.8, -.18), (.92, -.06), (1, -.05)], wid=[(0, .015), (.12, .06), (.35, .095), (.6, .075), (.88, .025), (1, .014)], tail=(.24, .0), dorsal=(.22, .97, .13, 1.3), anal=(.48, .97, .13, 1.2), eye=(.16, .09, .026), pec=.14),
     'fish_butterfly': dict(L=.22, top=[(0, .0), (.13, .025), (.24, .13), (.45, .245), (.68, .22), (.88, .07), (1, .05)], bot=[(0, -.02), (.13, -.035), (.27, -.13), (.5, -.215), (.70, -.185), (.88, -.06), (1, -.045)], wid=[(0, .008), (.1, .025), (.35, .075), (.6, .06), (.88, .02), (1, .012)], tail=(.30, .12), dorsal=(.28, .97, .13, 1.0), anal=(.50, .96, .12, 1.0), eye=(.20, .06, .026), pec=.12),
     'fish_anthias': dict(L=.13, top=[(0, .0), (.08, .07), (.3, .155), (.55, .15), (.8, .08), (.93, .045), (1, .045)], bot=[(0, -.02), (.1, -.08), (.35, -.145), (.6, -.13), (.8, -.07), (.93, -.04), (1, -.04)], wid=[(0, .015), (.12, .05), (.35, .075), (.6, .06), (.88, .022), (1, .014)], tail=(.36, 1.1), dorsal=(.22, .82, .11, .6), anal=(.55, .80, .09, .8), eye=(.14, .05, .030), pec=.15),
@@ -114,6 +114,8 @@ SPECIES = {
     'fish_sardine': dict(L=.20, top=[(0, .0), (.1, .055), (.35, .095), (.6, .085), (.85, .04), (1, .025)], bot=[(0, -.015), (.1, -.06), (.35, -.105), (.6, -.09), (.85, -.035), (1, -.022)], wid=[(0, .01), (.12, .035), (.4, .05), (.7, .035), (1, .010)], tail=(.24, 1.1), dorsal=(.44, .60, .07, -.3), anal=(.72, .84, .035, 0), eye=(.09, .015, .020), pec=.10),
     'fish_lantern': dict(L=.12, top=[(0, .02), (.05, .10), (.2, .15), (.4, .13), (.7, .075), (.92, .04), (1, .04)], bot=[(0, -.04), (.08, -.11), (.25, -.14), (.5, -.11), (.75, -.06), (.92, -.035), (1, -.035)], wid=[(0, .025), (.1, .07), (.3, .08), (.6, .05), (.88, .022), (1, .014)], tail=(.26, .8), dorsal=(.42, .62, .10, .1), anal=(.55, .76, .08, .1), eye=(.12, .05, .050), pec=.10),
     'fish_grouper': dict(L=1.10, top=[(0, .0), (.07, .06), (.25, .155), (.45, .175), (.7, .125), (.9, .065), (1, .062)], bot=[(0, -.045), (.08, -.095), (.28, -.155), (.5, -.16), (.72, -.10), (.9, -.055), (1, -.055)], wid=[(0, .03), (.12, .085), (.32, .115), (.6, .09), (.88, .032), (1, .020)], tail=(.24, -.35), dorsal=(.26, .88, .085, .7), anal=(.62, .84, .085, .8), eye=(.17, .085, .020), pec=.17),
+    'fish_clown': dict(L=.09, top=[(0, .0), (.06, .085), (.2, .17), (.45, .195), (.7, .145), (.9, .085), (1, .08)], bot=[(0, -.03), (.07, -.10), (.25, -.18), (.5, -.20), (.72, -.145), (.9, -.085), (1, -.08)], wid=[(0, .025), (.1, .075), (.3, .115), (.55, .095), (.85, .04), (1, .02)], tail=(.34, -.30), dorsal=(.24, .90, .110, .45), anal=(.56, .90, .115, .6), eye=(.13, .055, .034), pec=.23),
+    'fish_idol': dict(L=.20, top=[(0, -.02), (.10, .02), (.18, .12), (.32, .33), (.48, .40), (.68, .27), (.88, .08), (1, .05)], bot=[(0, -.05), (.10, -.07), (.22, -.17), (.40, -.33), (.55, -.35), (.72, -.24), (.88, -.07), (1, -.045)], wid=[(0, .010), (.1, .03), (.35, .075), (.6, .06), (.88, .02), (1, .012)], tail=(.28, .10), dorsal=(.40, .96, .16, .9), anal=(.48, .96, .16, .9), eye=(.20, .07, .026), pec=.12, stream=1.05),
 }
 
 
@@ -137,6 +139,11 @@ def fish(P):
                 env = np.sin(np.pi * np.clip(k * .82 + .12, 0, 1)) ** .55 * h * L * (1 + .55 * lift * k if lift > 0 else np.exp(-3.2 * k) * 1.7 + .22)
                 tip = np.stack([(t - .5) * L + (.03 + .10 * k + .05 * max(lift, 0)) * L, rz + sgn * env], 1)
                 g.merge(fin(arc((np.stack([(t - .5) * L, rz], 1), tip)), .006 * L, nu=nu, nv=nv, s0=a, s1=b))
+            if 'stream' in d:                             # the long white pennant of a moorish idol
+                t = np.linspace(0, 1, (16, 8, 4)[lod])
+                c = np.stack([(-.10 + d['stream'] * t ** 1.15) * L, (.36 + .62 * np.sin(t * 2.0) - .18 * t ** 2) * L], 1)
+                w = (.050 * (1 - t) ** .8 + .004) * L
+                g.merge(fin(lambda q, c=c, w=w, t=t: (np.stack([np.interp(q, t, c[:, 0]), np.interp(q, t, c[:, 1] - w)], 1), np.stack([np.interp(q, t, c[:, 0]), np.interp(q, t, c[:, 1] + w)], 1)), .004 * L, nu=len(t), nv=2, s0=.50, s1=.50))
             if lod < 2:
                 ps = .30
                 wp = curve(d['wid'], ps) * L
@@ -228,24 +235,28 @@ def shark(P):
 
 
 def manta(P):
-    """Reef manta, 4.6 m span. X is the wing axis."""
+    """Reef manta, 4.6 m span. X is the wing axis. A thick body between shoulders, wings that thin out and curl, head lobes that grow out of the cheeks."""
     S = 2.3
-    nu, nv = 90, 40
-    for lod, (nu, nv) in enumerate(((96, 40), (40, 16), (16, 8))):
+    for lod, (nu, nv, nt, nr) in enumerate(((112, 44, 22, 18), (44, 18, 9, 8), (16, 8, 4, 5))):
         u = np.linspace(-1, 1, nu)
+        u = np.sign(u) * np.abs(u) ** 1.15
         a = np.abs(u)
-        lead = -.92 + .30 * a + .62 * a ** 2.2 + .72 * smooth(.55, 1, a) * a ** 3 * .9
-        trail = .78 - .62 * a ** .85 + .95 * smooth(.45, 1, a) * a ** 2 * .92
-        trail = np.maximum(trail, lead + .02)
-        th = .235 * (1 - a) ** .9 * (1 - .35 * a) + .012 * (1 - a ** 6)
-        dihed = .10 * a ** 2 * 1.2
-        c = np.linspace(0, 1, nv) ** 1.0
+        lead = -.90 + .05 * smooth(0, .17, a) + .10 * smooth(.12, .30, a) + .20 * a + .46 * a ** 2.4 + .62 * smooth(.5, 1, a) * a ** 3
+        trail = .80 - .66 * a ** .9 + .86 * smooth(.42, 1, a) * a ** 2
+        trail = lead + np.maximum(trail - lead, .02) * np.sqrt(np.clip(1 - a ** 10, .0004, 1))      # the wing ends in a point
+        body = np.exp(-(a / .155) ** 2.4)
+        th = .225 * body + .105 * np.exp(-(a / .42) ** 2) + .030 * (1 - a) + .006
+        curl = .05 * a ** 1.5 + .20 * smooth(.62, 1, a) ** 2
+        c = .5 - .5 * np.cos(np.linspace(0, 1, nv) * np.pi)
         U, C = np.meshgrid(np.arange(nu), c, indexing='ij')
-        prof = np.sqrt(C) * (1 - C) ** .85 * 2.0
+        blunt = .5 - .17 * body[U]                      # the head is a blunt wedge, the wing a thin foil
+        prof = C ** blunt * (1 - C) ** (1.15 + .25 * body[U])
+        prof = prof / (blunt / (blunt + 1.15 + .25 * body[U])) ** blunt / (1 - blunt / (blunt + 1.15 + .25 * body[U])) ** (1.15 + .25 * body[U])
         y = lead[U] + (trail[U] - lead[U]) * C
+        camber = .030 * np.sin(np.pi * C) * (1 - body[U]) * (1 - a[U])
         g = Geo()
         for s in (1, -1):
-            z = dihed[U] + s * th[U] * prof * (.62 if s > 0 else .48)
+            z = curl[U] + camber + s * th[U] * prof * (.56 if s > 0 else .44)
             f = grid_faces(nu, nv)
             v = np.stack([u[U] * S, y, z], -1).reshape(-1, 3)
             uv = np.stack([(u[U].ravel() + 1) / 2, C.ravel()], 1)
@@ -253,35 +264,41 @@ def manta(P):
             g.add(v, k, uv=uv[k])
         ob = to_obj(g, 'manta', weld=2e-3, smooth_angle=0)
         x = Geo()
-        for s in (1, -1):                            # cephalic lobes, eyes
-            t = np.linspace(0, 1, 12 if lod == 0 else 5)
-            q = np.stack([s * (.30 + .05 * np.sin(t * 2)), -.86 - .40 * t, .02 - .10 * t ** 1.5], 1)
-            k = np.array([[1, 0, 0]])
-            lob = tubes([(q, .085 * (1 - .55 * t))], 12 if lod == 0 else 6)
-            lob.deform(lambda v, s=s: np.stack([s * .33 + (v[:, 0] - s * .33) * .35, v[:, 1], v[:, 2] * 1.5], 1))
-            x.merge(lob, metal=FIN)
+        t = np.linspace(0, 1, nt)
+        w = np.arange(nr) / nr * TAU
+        for s in (1, -1):                            # head lobes: thick at the cheek, flattening into an upright paddle whose lower edge rolls in
+            cy = -.46 - .96 * t ** .92
+            cx = .335 + .030 * np.sin(t * np.pi) - .055 * smooth(.45, 1, t)
+            cz = .004 + .030 * smooth(.10, .40, t) - .035 * t - .085 * smooth(.5, 1, t)
+            end = np.sqrt(np.clip(1 - smooth(.70, 1.0, t) ** 2.2, .0004, 1))
+            rx = curve([(0, .05), (.16, .085), (.32, .068), (.50, .036), (.72, .019), (1, .010)], t) * np.maximum(end, .25)
+            rz = curve([(0, .030), (.14, .060), (.32, .088), (.50, .106), (.75, .128), (1, .085)], t) * end
+            W, T = np.meshgrid(w, np.arange(nt), indexing='ij')
+            vx, vz = np.cos(W) * rx[T], np.sin(W) * rz[T]
+            vx = vx - 1.15 * np.clip(-vz - .01, 0, 1) ** 1.2 * smooth(.30, .85, t)[T] + .35 * np.clip(vz - .04, 0, 1) * smooth(.3, .8, t)[T]
+            q = np.stack([s * (cx[T] + vx), cy[T] - .035 * np.sin(W) * smooth(.5, 1, t)[T], cz[T] + vz], -1).reshape(-1, 3)
+            f = grid_faces(nr, nt, True)
+            f = f if s > 0 else f[:, ::-1]
+            uv = np.stack([.5 + s * .07 + 0 * T.ravel(), .02 + 0 * T.ravel()], 1)
+            x.add(q, f, uv=uv[f])
             if lod < 2:
-                x.merge(eye(.042, (s * .455, -.76, .055), s, .8, 12))
-        t = np.linspace(0, 1, 16 if lod == 0 else 5)
-        x.merge(tubes([(np.stack([0 * t, .72 + 1.75 * t, .035 - .05 * t], 1), .032 * (1 - .85 * t))], 7 if lod == 0 else 4))
-        x.merge(fin(arc(([(.62, .05), (.78, .05)], [(.80, .15), (.86, .13), (.84, .05)])), .012, nu=6, nv=3))
-        if lod == 0:                                 # wide mouth, gill slits below
-            q = np.linspace(-1, 1, 18)
-            m = np.stack([np.concatenate([q * .27, q[::-1] * .27]), np.concatenate([-.932 + .03 * q ** 2, -.918 + .03 * q ** 2]), np.concatenate([.028 * (1 - q ** 2) + .005, -.045 * (1 - q ** 2) - .012])], 1)
-            f = [[i, i + 1, 34 - i, 35 - i] for i in range(17)]
-            x.add(m, f, metal=DARK)
+                x.merge(eye(.030, (s * .470, -.735, .030), s, .85, 12))
+        t2 = np.linspace(0, 1, 16 if lod == 0 else 5)
+        x.merge(tubes([(np.stack([.03 * np.sin(t2 * 4), .66 + 1.75 * t2, .030 - .06 * t2], 1), .030 * (1 - .88 * t2))], 7 if lod == 0 else 4))
+        x.merge(fin(arc(([(.60, .05), (.76, .05)], [(.80, .15), (.86, .13), (.84, .05)])), .012, nu=6, nv=3))
+        if lod == 0:                                 # the mouth: a wide dark slot right at the front
+            q = np.linspace(-1, 1, 22)
+            e = np.sqrt(np.clip(1 - q ** 4, 0, 1))
+            yy = np.interp(np.abs(q) * .255 / S, a[nu // 2:], lead[nu // 2:])
+            m = np.stack([np.concatenate([q * .255, q[::-1] * .255]), np.concatenate([yy + .004, (yy + .016)[::-1]]), np.concatenate([.012 * e + .004, (-.050 * e + .002)[::-1]])], 1)
+            x.add(m, [[i, i + 1, 42 - i, 43 - i] for i in range(21)], metal=DARK)
         ob = join([ob, to_obj(x, 'x', smooth_angle=0)], 'manta')
         if lod < 2:
             bake_ao(ob, .35, 32, False)
 
         def paint(p, n, c):
-            y, z = p[:, 1], p[:, 2]
-            g = np.zeros(len(p))
-            for k in range(5):
-                gy = -.42 + .115 * k
-                xx = np.abs(p[:, 0]) - (.20 - .018 * k)
-                g = np.maximum(g, np.exp(-((y - gy - xx * .25) / .012) ** 2) * (np.abs(xx) < .085) * (n[:, 2] < -.5))
-            return np.stack([c[:, 0] * (1 - .8 * g * (c[:, 1] < .1)), c[:, 1], 0 * y, np.clip(np.abs(p[:, 0]) / S, 0, 1)], 1)
+            over = smooth(-.030, .010, p[:, 2] - np.interp(np.abs(p[:, 0]) / S, a[nu // 2:], curl[nu // 2:]) + .02 * n[:, 2] + .012)
+            return np.stack([c[:, 0], c[:, 1], over, np.clip(np.abs(p[:, 0]) / S, 0, 1)], 1)
         print('  manta', P.put(f'manta_L{lod}', ob, paint))
         bpy.data.objects.remove(ob, do_unlink=True)
 
@@ -299,7 +316,7 @@ def whale(P):
     zc = v[:, 2] / L
     ang = np.arctan2(v[:, 0], -(v[:, 2] - .0 * L))
     under = smooth(1.35, 1.05, np.abs(ang)) * smooth(.03, .08, y) * smooth(.56, .44, y)
-    d = -.0052 * L * smooth(.35, .95, .5 + .5 * np.cos(ang * 34)) * under
+    d = -.0085 * L * smooth(.45, 1.0, .5 + .5 * np.cos(ang * 30)) * under
     jaw = np.exp(-((zc - (-.018 + .010 * np.sin(y * 9) - .10 * np.clip(y - .15, 0, 1))) / .0030) ** 2) * (y < .225) * (np.abs(v[:, 0]) > .008 * L)
     d -= .006 * L * jaw
     rng = np.random.default_rng(2)
@@ -339,43 +356,56 @@ def whale(P):
 
 
 def turtle(P):
-    """Green turtle, 1.3 m carapace."""
+    """Green turtle, 1.3 m carapace. The scutes are drawn in the shader; here they only swell a little."""
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=6, radius=1)
     ob = bpy.context.object
     v = get_v(ob)
     y = v[:, 1]
     w = .50 * (1 - .22 * smooth(-.2, 1, y)) * (1 + .05 * np.sin(y * 3))
     up = v[:, 2] > 0
-    v = np.stack([v[:, 0] * w, y * .64, np.where(up, np.abs(v[:, 2]) ** .9 * .24, v[:, 2] * .11)], 1)
-    # scutes: a central row of five, four pairs of costals, a marginal ring
+    v = np.stack([v[:, 0] * w, y * .64, np.where(up, np.abs(v[:, 2]) ** .95 * .262, v[:, 2] * .115)], 1)
     r = np.hypot(v[:, 0] / w, y)
     cen = np.array([[0, -.72], [0, -.40], [0, -.02], [0, .36], [0, .68]] + [[s * .56, k] for s in (1, -1) for k in (-.52, -.14, .22, .54)])
-    q = np.stack([v[:, 0] / w, y], 1)
-    D = np.sort(np.linalg.norm(q[:, None] * (1, 1) - cen[None], axis=2), 1)
-    seam = smooth(.055, 0, D[:, 1] - D[:, 0])
-    ringa = np.arctan2(q[:, 1], q[:, 0]) * 22 / TAU
-    rim = smooth(.80, .83, r)
-    seam = np.where(rim > .5, smooth(.10, 0, .5 - np.abs(ringa % 1 - .5)), seam)
-    seam = np.maximum(seam, np.exp(-((r - .81) / .016) ** 2)) * up
-    n = get_n(ob)
-    v[:, 2] += -.012 * seam * (r < .98) + .012 * np.exp(-(v[:, 0] / .03) ** 2) * up * (r < .8)
+    D = np.sort(np.linalg.norm(np.stack([v[:, 0] / w, y], 1)[:, None] - cen[None], axis=2), 1)
+    v[:, 2] += (.008 * smooth(0, .25, D[:, 1] - D[:, 0]) + .008 * np.exp(-(v[:, 0] / .04) ** 2)) * smooth(.98, .62, r) * up
+    flare = smooth(.84, .99, r) * (.9 + .5 * smooth(0, .8, y) * np.cos(np.arctan2(y, v[:, 0] / w) * 22))      # marginals end in blunt teeth towards the tail
+    v[:, :2] *= (1 + .035 * flare)[:, None]
     set_v(ob, v)
     x = Geo()
-    # head and neck
-    head = loft(.44, [(0, -.02), (.06, .10), (.25, .22), (.5, .20), (.75, .15), (1, .14)], [(0, -.10), (.08, -.16), (.3, -.20), (.6, -.17), (1, -.18)], [(0, .03), (.08, .12), (.28, .20), (.55, .17), (1, .16)], 24, 18, 2.2, part=FIN)
-    x.merge(head, xform((0, -.74, .02)))
+    head = loft(.46, [(0, -.03), (.04, .055), (.14, .145), (.28, .205), (.45, .185), (.65, .13), (1, .15)], [(0, -.085), (.05, -.13), (.18, -.175), (.35, -.19), (.55, -.17), (1, -.22)], [(0, .015), (.05, .075), (.16, .145), (.30, .185), (.5, .165), (.75, .17), (1, .24)], 30, 20, 2.15, part=FIN)
+    x.merge(head, xform((0, -.72, .015)))
     for s in (1, -1):
-        x.merge(eye(.028, (s * .078, -.850, .055), s, .85, 12))
+        x.merge(eye(.024, (s * .0765, -.852, .050), s, .72, 12))
 
-        def flip(L, W, sweep, nose):
-            t = np.linspace(0, 1, 18)
-            a = np.arange(12) / 12 * TAU
-            wd = W * np.sin(np.pi * np.clip(.16 + .82 * t, 0, 1)) ** .7
-            c = np.stack([L * t, sweep * t ** 1.5, -.05 * t], 1)
-            vv = c[None] + np.stack([0 * a[:, None] + 0 * t[None], np.cos(a)[:, None] * wd[None], np.sin(a)[:, None] * wd[None] * .16 + .006], -1)
-            return Geo().add(vv.reshape(-1, 3), grid_faces(12, 18, True), metal=FIN, uv=np.zeros((12 * 17, 4, 2)) + .5)
-        for g, M in ((flip(.82, .125, .42, 0), xform((.34, -.40, -.01), (0, .10, -.25))), (flip(.36, .10, .22, 0), xform((.26, .50, -.02), (0, .1, .55)))):
-            g.deform(lambda q, M=M: (q @ M[:3, :3].T + M[:3, 3]) * (s, 1, 1))
+        def limb(pts, rx, rz, nt=24, nr=16, pitch=0.0):
+            """Flesh around a bent bone: pts are (out, back, up), rx the chord, rz the thickness. The leading edge is the thick one."""
+            t = np.linspace(0, 1, nt)
+            c = np.stack([curve([(k, q[i]) for k, q in pts], t) for i in range(3)], 1)
+            T = np.gradient(c, axis=0)
+            T /= np.linalg.norm(T, axis=1)[:, None]
+            E = np.cross(np.array([0, 0, 1.0]), T)
+            E /= np.linalg.norm(E, axis=1)[:, None]
+            N = np.cross(T, E)
+            th = (pitch * smooth(.10, .55, t))[:, None]                  # the blade is set at an angle, like an oar
+            E, N = E * np.cos(th) + N * np.sin(th), N * np.cos(th) - E * np.sin(th)
+            a = np.arange(nr) / nr * TAU
+            cx, cz = curve(rx, t), curve(rz, t)
+            ca, sa = np.cos(a)[:, None], np.sin(a)[:, None]
+            foil = .55 + .45 * (.5 - .5 * ca)                            # thin trailing edge
+            vv = c[None] + E[None] * (ca * cx)[..., None] + N[None] * (sa * foil * cz)[..., None]
+            f = grid_faces(nr, nt, True)
+            g = Geo().add(vv.reshape(-1, 3), f, metal=FIN, uv=np.zeros((len(f), 4, 2)) + .5)
+            g.f.append([i * nt + nt - 1 for i in range(nr)][::-1])
+            g.uv.append([[.5, .5]] * nr)
+            g.tag.append((FIN, 0, 0))
+            return g
+        fore = limb([(0, (.14, -.40, -.035)), (.16, (.34, -.455, -.022)), (.34, (.57, -.47, -.005)), (.58, (.81, -.38, .010)), (.80, (.98, -.17, .008)), (1, (1.07, .04, -.005))],
+                    [(0, .13), (.14, .115), (.30, .100), (.45, .110), (.65, .094), (.85, .058), (.96, .028), (1, .008)],
+                    [(0, .100), (.14, .074), (.30, .050), (.5, .036), (.75, .020), (1, .005)], 30, 16, -.50)
+        hind = limb([(0, (.16, .40, -.035)), (.35, (.30, .56, -.035)), (.7, (.40, .74, -.040)), (1, (.46, .90, -.045))],
+                    [(0, .10), (.3, .085), (.65, .115), (.88, .085), (1, .012)], [(0, .06), (.3, .036), (.65, .020), (1, .005)], 16, 12)
+        for g in (fore, hind):
+            g.deform(lambda q: q * (s, 1, 1))
             if s < 0:
                 g.f = [k[::-1] for k in g.f]
             x.merge(g)
@@ -384,16 +414,9 @@ def turtle(P):
     bake_ao(ob, .3, 32, False)
 
     def paint(p, n, c):
-        w = .50 * (1 - .22 * smooth(-.2, 1, p[:, 1] / .64)) * (1 + .05 * np.sin(p[:, 1] / .64 * 3))
-        q = np.stack([p[:, 0] / w, p[:, 1] / .64], 1)
-        D = np.sort(np.linalg.norm(q[:, None] - cen[None], axis=2), 1)
-        r = np.hypot(q[:, 0], q[:, 1])
-        ra = np.arctan2(q[:, 1], q[:, 0]) * 22 / TAU
-        e = np.where(r > .82, smooth(.10, 0, .5 - np.abs(ra % 1 - .5)), smooth(.06, 0, D[:, 1] - D[:, 0]))
-        e = np.maximum(e, np.exp(-((r - .81) / .02) ** 2)) * (n[:, 2] > 0) * (c[:, 1] < .1)
-        front = (c[:, 1] > .1) * (p[:, 1] < -.05) * smooth(.33, 1.1, np.abs(p[:, 0]))
-        back = (c[:, 1] > .1) * (p[:, 1] > .30) * smooth(.24, .6, np.abs(p[:, 0]))
-        return np.stack([c[:, 0], c[:, 1], e, np.clip(front + back * .5, 0, 1)], 1)
+        front = (c[:, 1] > .1) * (p[:, 1] < .2) * smooth(.36, 1.2, np.abs(p[:, 0]))
+        back = (c[:, 1] > .1) * (p[:, 1] > .42) * smooth(.24, .6, np.abs(p[:, 0]))
+        return np.stack([c[:, 0], c[:, 1], 0 * front, np.clip(front + back * .5, 0, 1)], 1)
     P.lods('turtle', decimate(ob, 13000), (None, 3000, 600), paint)
 
 
@@ -437,7 +460,43 @@ def jelly(P):
         bpy.data.objects.remove(ob, do_unlink=True)
 
 
-GROUPS = dict(fish=[fish], fauna=[shark, manta, whale, turtle, jelly])
+def nettle(P):
+    """Pacific sea nettle: a ribbed amber bell, long lace arms, thin dark tentacles. Same vertex slots as the moon jelly."""
+    for lod, (seg, nt, narm, nf) in enumerate(((64, 15, 130, 24), (24, 8, 36, 12), (12, 5, 8, 0))):
+        g = Geo()
+        a = np.linspace(0, np.pi / 2 * 1.16, nt)
+        scal = lambda r, z, A: r * (1 + .045 * np.abs(np.sin(A * 8)) * smooth(.34, .5, r))
+        g.merge(lathe([(np.sin(k) ** .9 * .5, np.cos(k) * .40) for k in a][::-1], seg, scal, metal=0))
+        g.merge(lathe([(np.sin(k) ** .9 * .46, np.cos(k) * .33 - .02) for k in a], seg, scal, metal=0))
+        for k in range(4):                            # four ruffled ribbons, twice as long as the bell is wide
+            b = k * np.pi / 2 + .2
+            t = np.linspace(0, 1, narm)
+            v = np.linspace(-1, 1, 9 if lod == 0 else 3)
+            T, Vv = np.meshgrid(t, v, indexing='ij')
+            wd = .115 * (.35 + .65 * np.sin(np.pi * np.clip(T * 1.15 + .12, 0, 1)) ** .6) * (1 - .75 * T)
+            fr = (.050 * np.sin(T * 74 + k * 2.1) + .035 * np.sin(T * 41 + k)) * np.abs(Vv) ** 1.5 * (1 - .55 * T)
+            tw = b + .9 * np.sin(T * 5 + k) * T
+            rad, tan = .045 + .05 * T + .07 * np.sin(T * 7 + k * 1.7) * T + fr, Vv * wd
+            p = np.stack([np.cos(tw) * rad - np.sin(tw) * tan, np.sin(tw) * rad + np.cos(tw) * tan, .16 - 2.3 * T + .02 * np.sin(T * 80) * np.abs(Vv)], -1).reshape(-1, 3)
+            g.add(p, grid_faces(narm, len(v)), metal=.25)
+        rng = np.random.default_rng(23)
+        for k in range(nf):                           # tentacles leave the rim between the lappets, fine as thread, no two alike
+            b = (k + .5) / nf * TAU + rng.normal() * .05
+            t = np.linspace(0, 1, 34 if lod == 0 else 9)
+            Lk = rng.uniform(1.1, 3.1)
+            f1, f2, p1, p2, am = rng.uniform(3, 6), rng.uniform(7, 12), rng.random() * TAU, rng.random() * TAU, rng.uniform(.10, .24)
+            sx = am * t ** 1.3 * np.sin(t * f1 + p1) + .035 * t * np.sin(t * f2 * 1.7 + p2)
+            sy = am * t ** 1.3 * np.cos(t * f1 * .8 + p2) + .035 * t * np.cos(t * f2 * 1.5 + p1)
+            q = np.stack([np.cos(b) * .497 * (1 - .22 * t) + sx, np.sin(b) * .497 * (1 - .22 * t) + sy, -.085 - Lk * t * (1 - .06 * np.sin(t * f1 + p2))], 1)
+            g.merge(tubes([(q, .0042 * (1 - .62 * t) * (1 if lod == 0 else 2.0))], 3), metal=.5)
+        ob = to_obj(g, 'nettle', weld=0, smooth_angle=0)
+        if lod < 2:
+            bake_ao(ob, .2, 24, False)
+        print('  nettle', P.put(f'nettle_L{lod}', ob, lambda p, n, c: np.stack([c[:, 0], c[:, 1], c[:, 2], np.where(c[:, 1] < .1, .25 * smooth(.32, .5, np.hypot(p[:, 0], p[:, 1])), np.clip((.10 - p[:, 2]) / 2.0, 0, 1))], 1)))
+        bpy.data.objects.remove(ob, do_unlink=True)
+
+
+GROUPS = dict(fish=[fish], fauna=[shark, manta, whale, turtle, jelly, nettle])
 
 if __name__ == '__main__':
     for name in sys.argv[1:] or GROUPS:

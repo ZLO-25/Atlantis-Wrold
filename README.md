@@ -20,7 +20,7 @@ Dive through sunken Atlantis in your browser. Pass four trials, wake four ley li
             重啟大星盤 Restart the astrolabe
 ```
 
-Any order works. On the way there are 30 relics, which upgrade your tank, thruster and sonar, and 14 species to scan for the codex.
+Any order works. On the way there are 30 relics, which upgrade your tank, thruster and sonar, and 17 species to scan for the codex.
 
 | | 遠征 Expedition | 放鬆 Relaxed |
 |---|---|---|
@@ -46,26 +46,29 @@ Phones get a stick on the left, look on the right, and buttons for the rest.
 ## 怎麼做的 · How it is built
 
 ```
- Blender 5.3 (Python)          Web Worker                Three.js r188 (WebGL 2)
- models, textures    ──.glb──► places ~7,500 objects ──► draws the scene ──► browser
- tools/blender                 bakes ground and glow     src/render
+ Photo scans (CC0)
+        │
+        ▼
+ Blender 5.3 (Python)          Web Worker                 Three.js r188 (WebGL 2)
+ models, textures    ──.glb──► places ~36,000 objects ──► draws the scene ──► browser
+ tools/blender                 bakes ground and glow      src/render
                                      │                        ▲
                                      ▼                        │ positions, light, state
                                rules of the dive  ────────────┘
                                src/gameplay
 ```
 
-- **`tools/blender`** makes every model and texture. See its [README](tools/blender/README.md).
-- **`src/world`** builds the map: terrain, layout, colliders, baked light.
-- **`src/render`** draws it: caustics, light shafts, colour lost with depth, bloom, three levels of detail. Resolution follows the measured GPU time, aiming at 11 ms a frame, and quality drops a level when that is not enough.
-- **`src/gameplay`** holds the rules with no drawing code, so the tests can play a whole expedition with the real swimming physics.
+- **`tools/blender`** makes every model and texture, partly from CC0 photo scans. See its [README](tools/blender/README.md).
+- **`src/world`** builds the map: terrain, layout, colliders, baked light. `growth.ts` lets coral, sponges and weed settle on every rock and ruin.
+- **`src/render`** draws it: caustics, light shafts, colour lost with depth, depth of field, three levels of detail. Each frame is drawn at about two thirds of the picture size and nudged by a fraction of a pixel, and the last frames are added up into one sharp picture. The render size follows the measured GPU time, aiming at 11 ms a frame, and quality drops a level when that is not enough.
+- **`src/gameplay`** holds the rules with no drawing code, so the tests can play a whole expedition with the real swimming physics. `tour.ts` is the shot list of the 70-second film.
 - **`src/audio`** synthesises all sound and music. There are no audio files.
 
 ## 網址參數 · URL parameters
 
 | Parameter | Effect |
 |---|---|
-| `?bench=1` | Fly the 70 s tour once, then show average, p99 and worst frame time |
+| `?bench=1` | Play the 70 s film once, then show average, p99 and worst frame time |
 | `?fly=1` | Start in the tour |
 | `?pose=0..7` | Start at a landmark |
 | `?q=0..2` | Force quality: low, balanced, high |

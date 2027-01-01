@@ -133,15 +133,18 @@ export class Batch {
       const x = sp[o];
       const y = sp[o + 1];
       const z = sp[o + 2];
-      const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
-      if (d - r > far) continue;
+      const dx = x - cam.x;
+      const dy = y - cam.y;
+      const dz = z - cam.z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > (far + r) * (far + r)) continue;
       for (let k = 0; k < planes.length; k++) {
         const p = planes[k];
         if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < -r) continue outer;
       }
-      const size = (r / Math.max(d - r * 0.6, 0.3)) * det;
+      const size = (r / Math.max(Math.sqrt(d2) - r * 0.6, 0.3)) * det;
       if (size < 0.0035) continue;
-      const l = levels[Math.min(last, size > 0.26 ? 0 : size > 0.07 ? 1 : 2)];
+      const l = levels[Math.min(last, size > 0.34 ? 0 : size > 0.095 ? 1 : 2)];
       const s = i * STRIDE;
       const t = l.n * STRIDE;
       for (let k = 0; k < STRIDE; k++) l.data[t + k] = data[s + k];

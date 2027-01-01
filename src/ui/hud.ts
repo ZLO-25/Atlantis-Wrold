@@ -4,7 +4,8 @@ import { getDistrictLore } from '../gameplay/loreData';
 import type { QuestProgress } from '../gameplay/questState';
 import { GAME_TEXT } from '../i18n/gameText';
 import { type Locale, type LocaleDict } from '../i18n/locales';
-import { CONDUITS, type DistrictId, STELAE, TOUR_DURATION_SEC } from '../world/landmarks';
+import { CONDUITS, type DistrictId, STELAE } from '../world/landmarks';
+import { TOUR_DURATION_SEC } from '../gameplay/tour';
 
 export interface HUDCallbacks {
   onToggleSpotlight: () => void;
