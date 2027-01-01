@@ -34,8 +34,8 @@ const TOP: Mix = [['coral_stag', 20], ['coral_antler', 9], ['coral_table', 10], 
 const SIDE: Mix = [['coral_plate', 20], ['coral_fan', 12], ['coral_bush', 14], ['coral_soft', 14], ['coral_tube', 9], ['barnacles', 9], ['feather', 9], ['fronds', 9], ['coral_brain', 4]];
 const UNDER: Mix = [['coral_soft', 30], ['coral_tube', 15], ['barnacles', 30], ['coral_bush', 10]];
 const RUIN_TOP: Mix = [['coral_bush', 20], ['coral_stag', 12], ['fronds', 26], ['barnacles', 14], ['coral_soft', 9], ['coral_plate', 8], ['coral_brain', 5], ['coral_table', 4], ['feather', 4]];
-const RUIN_SIDE: Mix = [['barnacles', 40], ['fronds', 34], ['coral_bush', 9], ['coral_fan', 7], ['coral_plate', 4], ['coral_tube', 3], ['feather', 3]];
-const FACE: Mix = [['barnacles', 55], ['fronds', 45]];
+const RUIN_SIDE: Mix = [['barnacles', 44], ['fronds', 10], ['coral_bush', 17], ['coral_fan', 8], ['coral_plate', 7], ['coral_tube', 5], ['coral_soft', 5], ['feather', 4]];
+const FACE: Mix = [['barnacles', 84], ['fronds', 16]];
 
 const pick = (m: Mix, u: number): string => {
   let t = u * m.reduce((s, e) => s + e[1], 0);

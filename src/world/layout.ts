@@ -647,7 +647,17 @@ export function buildLayout(): Layout {
     const k = what === 'rubble' ? 0.9 + 0.9 * rr(i, 192) : what === 'starfish' || what === 'urchin' ? 0.9 : ((0.16 + 0.30 * rr(i, 192) ** 2) / h.r) * s;
     add(what, x, y - (h ? h.sink * k : 0.01), z, rr(i, 193) * 6, k, { hue: h ? h.hues[Math.floor(rr(i, 194) * h.hues.length)] : what === 'starfish' ? 4 : what === 'urchin' ? 2 : 11, glow: 0.3 });
   };
-  for (let c = 0; c < 120; c++) {
+  // pieces of the dome and its colonnade lie where they fell
+  for (let j = 0; j < 22; j++) {
+    const a = ((j + 0.5) / 22) * TAU + (rr(j, 211) - 0.5) * 0.16;
+    const r = j % 3 ? 29.2 + 2.6 * rr(j, 212) : 41 + 4 * rr(j, 212);
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (Math.min(Math.abs(x), Math.abs(z)) < 5.5 || items.some((t) => /^(keeper|steed|lamp|stele|altar)$/.test(t.asset) && Math.hypot(t.x - x, t.z - z) < 4)) continue;
+    add(['debris_a', 'debris_b', 'debris_c'][j % 3], x, 0.36, z, rr(j, 213) * 6, 0.42 + 0.36 * rr(j, 214), { grow: 0.8 });
+    for (let k = 0; k < 7; k++) litter(x + 2.1 * Math.cos(k * 2.4 + j), 0.5, z + 2.1 * Math.sin(k * 2.4 + j), 7000 + j * 10 + k, k < 2 ? 1.6 : 1);
+  }
+  for (let c = 0; c < 150; c++) {
     const a = rr(c, 195) * TAU;
     const r = 29 + 32 * Math.sqrt(rr(c, 196));
     const big = rr(c, 199) < 0.3 ? 2.1 : 1;

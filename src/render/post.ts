@@ -241,8 +241,14 @@ out vec4 oCol;
 void main() {
   float z = textureLod(uCur, vUv, 0.0).a;
   vec3 c = vec3(0.0);
-  for (int i = 0; i < 4; i++) c += min(textureLod(uSrc, vUv + uPx * (vec2(i & 1, i >> 1) - 0.5), 0.0).rgb, vec3(12.0));
-  oCol = vec4(c * 0.25, clamp(uLens.y * (z - uLens.x) / max(z, 0.05), -0.016, 0.016));
+  float w = 0.0;
+  for (int i = 0; i < 4; i++) {                    // a fish and the water behind it must not share a sample
+    vec2 q = vUv + uPx * (vec2(i & 1, i >> 1) - 0.5);
+    float k = 1.0 / (0.03 + abs(textureLod(uCur, q, 0.0).a - z) / z);
+    c += min(textureLod(uSrc, q, 0.0).rgb, vec3(12.0)) * k;
+    w += k;
+  }
+  oCol = vec4(c / w, clamp(uLens.y * (z - uLens.x) / max(z, 0.05), -0.016, 0.016));
 }`;
 const BOKEH_FS = /* glsl */ `
 precision highp float;
@@ -252,7 +258,7 @@ in vec2 vUv;
 out vec4 oCol;
 void main() {
   vec4 c0 = textureLod(uSrc, vUv, 0.0);
-  float mine = abs(c0.a), asp = uPx.x / uPx.y, n = 1.0, widest = mine;
+  float mine = abs(c0.a), asp = uPx.x / uPx.y, n = 1.0, widest = mine, near = max(-c0.a, 0.0);
   vec3 s = c0.rgb;
   for (int i = 0; i < 44; i++) {
     float r = 0.016 * sqrt((float(i) + 0.5) / 44.0), a = float(i) * 2.39996;
@@ -262,14 +268,14 @@ void main() {
     float m = smoothstep(r - 0.0012, r + 0.0012, cc);
     s += mix(s / n, t.rgb, m);
     n += 1.0;
-    if (t.a < 0.0) widest = max(widest, cc * m);
+    if (t.a < 0.0) { widest = max(widest, cc * m); near = max(near, cc * m); }
   }
-  oCol = vec4(s / n, smoothstep(0.0006, 0.0030, widest));
+  oCol = vec4(s / n, smoothstep(0.0006, 0.0030, widest) * (near > 0.0008 ? -1.0 : 1.0));      // below zero: something close to the lens spreads over this spot
 }`;
 
 const FINAL_FS = /* glsl */ `
 precision highp float;
-uniform sampler2D uHdr, uBloom, uBokeh;
+uniform sampler2D uHdr, uBloom, uBokeh, uCur;
 uniform vec2 uOut, uLens;
 uniform float uTime, uExpo, uGrain, uBlack, uHurt, uAwake;
 uniform vec3 uTintLo, uTintHi;
@@ -284,6 +290,7 @@ vec3 aces(vec3 c) {
   return clamp(B * c, 0.0, 1.0);
 }
 vec3 px(vec2 uv) { return textureLod(uHdr, uv, 0.0).rgb; }
+float soft(vec2 uv) { float z = textureLod(uCur, uv, 0.0).a; return smoothstep(0.0006, 0.0030, abs(uLens.y * (z - uLens.x) / max(z, 0.05))); }
 void main() {
   vec2 c = vUv - 0.5, e = 1.0 / uOut;
   float r2 = dot(c, c);
@@ -296,7 +303,29 @@ void main() {
   vec3 amp = sqrt(clamp(min(mn, 2.0 - mx) / max(mx, 1e-3), 0.0, 1.0)), w = -amp * 0.105;
   hdr += clamp(((a + b + d + f) * w + mid) / (1.0 + 4.0 * w), mn * 0.97, mx * 1.02) - mid;      // never past its neighbours, so no halos
   hdr = max(hdr, 0.0);
-  if (uLens.y > 0.0) { vec4 k = textureLod(uBokeh, vUv, 0.0); hdr = mix(hdr, k.rgb, k.a); }
+  if (uLens.y > 0.0) {
+    // the blurred picture is half as fine: every pixel takes it only from neighbours that are as sharp or as soft as itself
+    float own = min(soft(vUv), min(min(soft(vUv + vec2(e.x, 0.0)), soft(vUv - vec2(e.x, 0.0))), min(soft(vUv + vec2(0.0, e.y)), soft(vUv - vec2(0.0, e.y)))));
+    ivec2 hs = textureSize(uBokeh, 0);
+    vec2 q = vUv * vec2(hs) - 0.5, i = floor(q), g = q - i;
+    vec4 k = vec4(0.0), pl = vec4(0.0);
+    float kw = 0.0, near = 0.0;
+    for (int j = 0; j < 4; j++) {
+      ivec2 o = ivec2(j & 1, j >> 1);
+      vec4 s = texelFetch(uBokeh, clamp(ivec2(i) + o, ivec2(0), hs - 1), 0);
+      float b2 = (o.x == 1 ? g.x : 1.0 - g.x) * (o.y == 1 ? g.y : 1.0 - g.y);
+      near += b2 * step(s.a, -0.001);
+      s.a = abs(s.a);
+      pl += s * b2;
+      float m = b2 * (0.02 + exp(-9.0 * abs(s.a - own))) + 1e-5;
+      k += s * m;
+      kw += m;
+    }
+    k /= kw;
+    k.a = max(k.a, own);
+    k = mix(k, pl, smoothstep(0.0, 0.3, near));    // what is close and soft has no edge at all: let it run out over the rest
+    hdr = mix(hdr, k.rgb, k.a);
+  }
   vec3 col = hdr + textureLod(uBloom, vUv, 0.0).rgb * 0.085;
   col *= uExpo * (1.0 - r2 * 0.75);
   col = aces(col);

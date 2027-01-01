@@ -148,8 +148,24 @@ void main() {
   float up = wn.y;
   float grow = vI.z, life = 0.0;
   float ground = vP.y - groundAt(vP.xz);
+  // the plaza is a floor of its own: sand banks up against whatever stands on it
+  if (dot(vP.xz, vP.xz) < 2250.0 && up < 0.6 && vP.y > 0.3) ground = min(ground, vP.y - 0.42);
   #if HQ > 0
-  float alg = smoothstep(0.48, 0.84, up * 0.44 + n1 * 0.62 + n2 * 0.20 + t.h * 0.12 + (1.0 - ao) * 0.26 + grow * uCover.x - mt * 0.18);
+  // flat colonies that spread over old stone like lichen: coralline pink, ochre and red sponge, bleached crust
+  float spA = vnoise(vP * 1.15 + 21.0), spB = vnoise(vP * 4.7 + 3.0), spC = vnoise(vP * 17.0);
+  float reach = spA * 0.62 + spB * 0.27 + spC * 0.11 + (1.0 - ao) * 0.10 + grow * uCover.y * 0.55 - abs(up) * 0.05;
+  float crust = smoothstep(0.530, 0.552, reach) * (1.0 - mt * 0.75);
+  if (crust > 0.01) {
+    float who = vnoise(vP * 0.47 + 50.0) + (h11(floor(spA * 9.0)) - 0.5) * 0.12;
+    vec3 cc = who < 0.36 ? vec3(0.150, 0.165, 0.060) : who < 0.50 ? vec3(0.300, 0.140, 0.155) : who < 0.60 ? vec3(0.360, 0.330, 0.255) : who < 0.70 ? vec3(0.330, 0.170, 0.045) : vec3(0.190, 0.050, 0.042);
+    float rim = smoothstep(0.530, 0.548, reach) * smoothstep(0.590, 0.552, reach);
+    alb = mix(alb, cc * (0.50 + 0.75 * spC + 0.30 * t.h) * (1.0 + 0.55 * rim), crust * 0.80);
+    N = normalize(mix(N, wn, crust * 0.35));
+    rough = mix(rough, 0.82, crust);
+    metal *= 1.0 - crust;
+    life = crust * 0.8;
+  }
+  float alg = smoothstep(0.44, 0.82, up * 0.44 + n1 * 0.62 + n2 * 0.20 + t.h * 0.12 + (1.0 - ao) * 0.26 + grow * uCover.x - mt * 0.18);
   if (alg > 0.01) {
     Tex g = biplanar(vP, wn, 4.0, 2.4);
     float k = sat(alg * 1.5 - (1.0 - g.h) * 0.5);
@@ -157,7 +173,7 @@ void main() {
     N = normalize(mix(N, g.n, k * 0.9));
     rough = mix(rough, 0.95, k);
     metal *= 1.0 - k;
-    life = k;
+    life = max(life, k);
   }
   float cru = smoothstep(0.55, 0.86, (1.0 - up) * 0.16 + (1.0 - n1) * 0.50 + n2 * 0.30 + (1.0 - ao) * 0.30 + grow * uCover.y - mt * 0.3);
   if (cru > 0.01) {
@@ -176,12 +192,24 @@ void main() {
   // the current drops sand in long drifts across anything flat
   float drift2 = vnoise(vec3(vP.x * 0.16 + vP.z * 0.05, 4.0, vP.z * 0.11 - vP.x * 0.04)) * 0.72 + n2 * 0.20 + vnoise(vP * 6.0) * 0.10;
   sed = max(sed, smoothstep(0.50, 0.62, drift2) * smoothstep(0.90, 0.985, up) * step(0.5, uCover.z));
+  sed = max(sed, 0.90 * smoothstep(0.80, 0.97, up) * smoothstep(0.90, 0.62, ao + (n2 - 0.5) * 0.35) * step(0.5, uCover.z));           // corners keep what settles
   sed = max(sed, smoothstep(0.95, 0.05, ground + (n2 - 0.5) * 1.3 + (n1 - 0.5) * 0.9 - max(up, 0.0) * 0.45));
   if (sed > 0.01) {
     Tex g = biplanar(vP, wn, 2.0, 4.6);
     sed = sat(sed * 1.3 - t.h * 0.25);
+    #if HQ > 0
+    // wherever the water slows down the sand is half shell grit and broken coral
+    float grit = smoothstep(0.50, 0.66, vnoise(vP * vec3(0.34, 0.2, 0.34) + 70.0) * 0.62 + n2 * 0.24 + (1.0 - ao) * 0.5) * step(0.5, uCover.z) * smoothstep(0.5, 0.9, up);
+    if (grit > 0.01) {
+      Tex r = biplanar(vP, wn, 3.0, 2.3);
+      float top = sat(grit * 1.7 - (1.0 - r.h) * 0.7);
+      g.c = mix(g.c, r.c * 1.05, top);
+      g.n = normalize(mix(g.n, r.n, top));
+    }
+    #endif
     alb = mix(alb, g.c * 0.92, sed);
-    N = normalize(mix(N, normalize(mix(wn, g.n, 0.7)), sed));
+    ao = mix(ao, max(ao, 0.55), sed);              // joints are filled, not bottomless
+    N = normalize(mix(N, normalize(mix(wn, g.n, 0.85)), sed));
     rough = mix(rough, 0.95, sed);
     metal *= 1.0 - sed;
   }
@@ -189,7 +217,7 @@ void main() {
   // light held inside the stone
   float pulse = 0.72 + 0.28 * sin(uTime * 0.9 - length(vP.xz) * 0.12 + vI.x * 6.0);
   vec3 hc = hue(vI.y);
-  emi += hc * glyph * (0.35 + 0.65 * glyph) * (1.60 + 2.6 * uAwake) * pulse * (0.35 + vI.w) * (1.0 - sed);
+  emi += hc * glyph * (0.35 + 0.65 * glyph) * (1.05 + 3.2 * uAwake) * pulse * (0.35 + vI.w) * (1.0 - 0.8 * life) * (0.45 + 0.55 * smoothstep(0.25, 0.60, n2 + 0.10));   // half asleep and half overgrown until the city wakes
   #ifdef CRYSTAL
     // weed and crust climb from the rock, the tips stay clear
     float g = vC.b * (1.0 - 0.94 * life * smoothstep(CLIMB, 0.3, vO.y - vI.x * 11.0 - 0.3 * CLIMB * n1));
@@ -201,7 +229,7 @@ void main() {
       float f = pow(1.0 - abs(dot(wn, V)), 2.2);
       // look into the stone: broken planes at two depths, haze at the root, water shining through
       vec3 rd = refract(-V, wn, 0.72);
-      hc = mix(hc, vec3(dot(hc, vec3(0.3, 0.5, 0.2))), 0.28);
+      hc = mix(hc, vec3(dot(hc, vec3(0.3, 0.5, 0.2))), 0.50);
       // colour sits in zones, as the water that fed the crystal changed; between them it is almost clear
       float zone = smoothstep(0.25, 0.75, vnoise(vec3((vO.y - vI.x * 11.0) * 4.2 / CLIMB + vI.x * 17.0, vO.xz * 0.9 / CLIMB)));
       hc = mix(vec3(0.34, 0.52, 0.62), hc, 0.30 + 0.70 * zone);
@@ -234,7 +262,7 @@ void main() {
       N = normalize(mix(N, gn, g));
       rough = mix(rough, 0.14 + 0.25 * t.h, g);
       ao = mix(ao, 1.0, g * 0.7);
-      emi += g * (body * vI.w * (0.42 + 0.13 * pulse + 0.9 * uAwake + 0.45 * uDark) * (0.85 - 0.25 * uDark) + thru * (0.62 - 0.30 * root) * (1.0 - 0.6 * f));
+      emi += g * (body * vI.w * (0.24 + 0.10 * pulse + 0.9 * uAwake + 0.45 * uDark) * (0.85 - 0.25 * uDark) + thru * (0.62 - 0.30 * root) * (1.0 - 0.6 * f));
     }
   #endif
   Surf s = Surf(vP, N, max(alb, 0.0), emi, clamp(rough, 0.08, 1.0), metal, ao, 0.0);
@@ -259,7 +287,11 @@ vec3 sway(vec3 p, float w, float s, float time) {
     off.xz += vec2(0.9, 0.5);                    // steady set of the current
     vec3 away = p - uDiver;
     float d = length(away);
+    #ifdef TENTACLE
+    off += normalize(away * vec3(1.0, 0.2, 1.0) + 1e-4) * 0.7 * smoothstep(1.2, 0.3, d);
+    #else
     off += normalize(away * vec3(1.0, 0.2, 1.0) + 1e-4) * 3.5 * smoothstep(3.5, 0.6, d);
+    #endif
     p += off * uSway.x * k * s;
     p.y -= dot(off.xz, off.xz) * uSway.x * 0.10 * k * s;
     return p;
@@ -321,7 +353,7 @@ void main() {
   if (uFlora.y > 0.0) {
     Tex t = biplanar(vO, n, 8.0, uTile);
     n = normalize(mix(n, t.n, uFlora.y));
-    alb *= 0.50 + 1.0 * t.c;
+    alb *= mix(vec3(1.0), 0.50 + 1.0 * t.c, 0.45 + 0.55 * uFlora.y) * (0.82 + 0.36 * vnoise(vO * 31.0));
     h = t.h;
     rough = 0.66 + 0.3 * h;
   }
@@ -339,7 +371,7 @@ void main() {
   }
   #ifdef TENTACLE                // clear flesh around a darker canal, lilac knobs at the ends
   alb = mix(a, b, 0.25 + 0.55 * g) * vec3(0.86, 0.78, 0.62) * (0.62 + 0.55 * h11(vI.x * 3.7)) * (0.55 + 0.60 * smoothstep(0.0, 0.75, g));
-  alb = mix(alb, mix(vec3(0.60, 0.40, 0.60), vec3(0.58, 0.58, 0.40), step(0.5, h11(vI.x * 5.3))), smoothstep(0.84, 0.98, g));
+  alb = mix(alb, mix(vec3(0.60, 0.40, 0.60), vec3(0.58, 0.58, 0.40), step(0.5, h11(vI.x * 5.3))), smoothstep(0.93, 1.0, g) * 0.8);
   rough = 0.34;
   #endif
   float up = n.y;
@@ -361,7 +393,7 @@ void main() {
   if (uFlora.x > 0.5) {                            // sun behind a leaf: it lights up in its own colour
     float thru = sat(-dot(n, uSun) * 1.15 + 0.08);
     vec3 gold = uFlora.z > 2.0 ? vec3(0.60, 0.40, 0.055) * (0.55 + 0.75 * seam) : b * 1.6;
-    if (thru > 0.0) c += gold * uSunCol * daylight(vP.y) * caustics(vP) * sunShadow(vP, -n) * thru * 0.62 * (0.35 + 0.65 * vC.r) * (1.0 - uDark);
+    if (thru > 0.0) c += gold * uSunCol * daylight(vP.y) * caustics(vP) * sunShadow(vP, -n) * thru * 0.95 * (0.35 + 0.65 * vC.r) * (1.0 - uDark);
   }
   // fluorescent proteins answer blue light with their own colour
   c += b * b * uFlora.w * smoothstep(0.55, 1.0, g) * (0.045 + 0.22 * h * uDark);
@@ -484,7 +516,9 @@ in vec3 vON;
 in vec4 vC;
 flat in vec4 vI;
 uniform float uSpecies, uFade;
-#ifndef FISH
+#ifdef FISH
+uniform float uLen;
+#else
 flat in vec3 vEye;
 #endif
 /** Tilt a normal by a height in metres, read from its screen derivatives. */
@@ -529,6 +563,7 @@ void fishSkin(int k, vec2 q, float fin, out vec3 c, out float rough, out float s
     c = mix(vec3(0.48, 0.55, 0.58), vec3(0.045, 0.13, 0.17), smoothstep(0.48, 0.80, h));
     c = mix(c, k == 4 ? vec3(0.70, 0.62, 0.25) : vec3(0.10, 0.30, 0.42), band(h, 0.64, 0.035) * 0.7);
     rough = 0.20; shine = 1.0;
+    if (fin > 0.5) { c = vec3(0.10, 0.13, 0.13); shine = 0.10; rough = 0.5; }
   } else if (k == 6) {                             // lanternfish
     c = mix(vec3(0.10, 0.12, 0.16), vec3(0.02, 0.03, 0.05), h);
     rough = 0.28; shine = 0.8;
@@ -537,9 +572,11 @@ void fishSkin(int k, vec2 q, float fin, out vec3 c, out float rough, out float s
     float bulge = 0.045 * smoothstep(0.35, 0.0, abs(h - 0.55));
     float d1 = abs(s - 0.265 - 0.02 * (h - 0.5)) - 0.040, d2 = abs(s - 0.565 + bulge * 0.5) - 0.030 - bulge * 0.8, d3 = abs(s - 0.90) - 0.028, d = min(d1, min(d2, d3));
     if (fin > 0.5) { d = min(d2, 0.5); c = mix(c, vec3(0.012), smoothstep(0.62, 0.80, h)); if (s > 0.98) d = 0.5; }
-    c = mix(c, vec3(0.035, 0.016, 0.010), smoothstep(0.017, 0.006, d) * 0.9);
-    c = mix(c, vec3(0.74, 0.79, 0.80), smoothstep(0.005, -0.006, d));
-    rough = 0.30; shine = 0.34;
+    d += (vnoise(vec3(q * vec2(38.0, 24.0), 2.0)) - 0.5) * 0.012;       // no two bars have the same edge
+    c *= 0.78 + 0.44 * vnoise(vec3(q * vec2(16.0, 9.0), 7.0));
+    c = mix(c, vec3(0.050, 0.020, 0.010), smoothstep(0.014, 0.002, d) * 0.72);
+    c = mix(c, vec3(0.60, 0.66, 0.68) * (0.85 + 0.25 * vnoise(vec3(q * vec2(30.0, 60.0), 4.0))), smoothstep(0.004, -0.008, d));
+    rough = 0.36; shine = 0.22;
   } else if (k == 9) {                             // moorish idol
     float q1 = s + (h - 0.5) * 0.10;
     c = mix(vec3(0.64, 0.62, 0.50), vec3(0.70, 0.50, 0.07), smoothstep(0.50, 0.64, q1));
@@ -567,11 +604,20 @@ void main() {
   #ifdef FISH
     int k = int(uSpecies + 0.5);
     fishSkin(k, vUv, fin, alb, rough, shine);
-    float sc = sin(vUv.x * 150.0) * sin(vUv.y * 74.0 + step(0.0, sin(vUv.x * 150.0)) * 1.57);
-    alb *= 0.92 + 0.10 * sc * (1.0 - fin) * exp(-fwidth(vUv.x) * 90.0);
+    // scales overlap like roof tiles: each one a shallow bowl with a bright hind edge
+    vec2 sg = vUv * vec2(46.0, 24.0);
+    sg.y += 0.5 * mod(floor(sg.x), 2.0);
+    vec2 sq = fract(sg) - vec2(0.15, 0.5);
+    float sl = length(sq * vec2(0.85, 1.25)), seen = (1.0 - fin) * exp(-fwidth(sg.x) * 2.2) * smoothstep(0.15, 0.24, vUv.x);
+    alb *= 1.0 + seen * (0.30 * smoothstep(0.25, 0.62, sl) - 0.42 * smoothstep(0.62, 0.74, sl) - 0.02);
+    n = bump(n, vP, 0.0022 * uLen * seen * smoothstep(0.72, 0.30, sl));
     alb *= 0.85 + 0.3 * vI.z;
     if (k == 6) emi = vec3(0.12, 0.75, 1.0) * vC.b * 2.4 * (0.6 + 0.4 * sin(uTime * 2.0 + vI.z * 20.0));
-    if (fin > 0.5) { alb *= 0.70 + 0.40 * abs(sin(vUv.x * 160.0)); wrap = 0.5; }
+    if (fin > 0.5) {                               // rays with thin skin between them, and the sun comes through
+      float ray = abs(sin(vUv.x * 160.0));
+      alb *= 0.66 + 0.44 * ray; wrap = 0.5;
+      emi += alb * (1.25 - 0.5 * ray) * (waterCol(-V, vP.y) * 0.55 + uSunCol * daylight(vP.y) * 0.16 * sat(0.5 - 0.5 * dot(n, uSun))) * (1.0 - uDark);
+    }
   #else
     #if KIND == 0
       float d = smoothstep(-0.03, 0.03, (vUv.y - 0.40) + 0.05 * (vnoise(vO * 5.0) - 0.5));
@@ -601,7 +647,7 @@ void main() {
       B *= (1.0 - 0.88 * slit) * (1.0 - 0.34 * lip);
       float top = vC.b;
       // the mouth is a wide slot across the front of the head
-      float ax = abs(vO.x), gape = smoothstep(0.255, 0.165, ax) * smoothstep(0.022, -0.006, vO.y + 0.05 * ax * ax * 9.0) * smoothstep(-0.080, -0.040, vO.y - 0.25 * ax * ax) * step(0.80, vO.z) * smoothstep(0.10, 0.45, vON.z);
+      float ax = abs(vO.x), gape = smoothstep(0.255, 0.165, ax) * smoothstep(0.022, -0.006, vO.y + 0.05 * ax * ax * 9.0) * smoothstep(-0.066, -0.054, vO.y - 0.25 * ax * ax) * step(0.80, vO.z) * smoothstep(0.10, 0.45, vON.z);
       alb = mix(mix(B, T, top), vec3(0.008, 0.009, 0.011), gape * 0.96) * (0.74 + 0.30 * sk.c.g + 0.22 * m4);
       n = normalize(n + (sk.n - normalize(vON)) * 0.20);
       n = bump(n, vP, (-0.010 * slit + 0.007 * lip) * (1.0 - top) - 0.012 * gape + 0.0035 * m2 + 0.0012 * m4);
@@ -616,7 +662,12 @@ void main() {
       float d = smoothstep(0.24, 0.40, vUv.y + 0.18 * (vnoise(vO * 1.4) - 0.5));
       alb = mix(vec3(0.42, 0.45, 0.46), vec3(0.045, 0.055, 0.065), d);
       if (fin > 0.5) alb = mix(vec3(0.46, 0.48, 0.48), vec3(0.05), smoothstep(0.45, 0.6, vnoise(vO * vec3(1.2, 3.0, 1.2))));
-      alb = mix(alb, vec3(0.45, 0.43, 0.38), smoothstep(0.66, 0.84, vnoise(vO * 9.5) * 0.7 + vnoise(vO * 31.0) * 0.35) * 0.45 * smoothstep(0.9, 0.3, vUv.x));
+      // healed rakes and rope marks, pale against the dark hide
+      vec3 sv = vO * vec3(1.6, 9.0, 1.6) + vnoise(vO * 1.1) * 3.0;
+      float scar = smoothstep(0.022, 0.004, abs(vnoise(sv) - 0.5)) * smoothstep(0.52, 0.68, vnoise(vO * 0.9 + 11.0));
+      alb = mix(alb, vec3(0.34, 0.37, 0.38), scar * 0.55);
+      alb *= 0.84 + 0.32 * vnoise(vO * 3.3);
+      alb = mix(alb, vec3(0.45, 0.43, 0.38), smoothstep(0.62, 0.80, vnoise(vO * 9.5) * 0.7 + vnoise(vO * 31.0) * 0.35) * 0.45 * smoothstep(0.9, 0.3, vUv.x));
       alb *= 0.6 + 0.8 * t.c.g;
       n = normalize(n + (normalize(mat3(1.0) * t.n) - normalize(vN)) * 0.25);
       rough = 0.5;
@@ -627,13 +678,14 @@ void main() {
         vec3 q = vO * 24.0, b = floor(q);
         float d1 = 9.0, d2 = 9.0;
         for (int i = 0; i < 8; i++) { vec3 o = b + vec3(i & 1, (i >> 1) & 1, i >> 2); float hh = h31(o + 0.5); vec3 r = o + vec3(hh, fract(hh * 57.31), fract(hh * 113.7)) * 0.7 - q + 0.15; float dd = dot(r, r); if (dd < d1) { d2 = d1; d1 = dd; } else d2 = min(d2, dd); }
-        float neck = smoothstep(0.52, 0.60, vO.z) * smoothstep(0.80, 0.72, vO.z) * step(abs(vO.x), 0.22);
-        float wall = sqrt(d2) - sqrt(d1), seam = smoothstep(0.20, 0.03, wall + (vnoise(vO * 70.0) - 0.5) * 0.10) * exp(-fwidth(q.x + q.z) * 1.5) * (1.0 - 0.80 * neck);
+        float neck = smoothstep(0.54, 0.60, vO.z) * smoothstep(0.73, 0.67, vO.z) * step(abs(vO.x), 0.22);
+        float wall = sqrt(d2) - sqrt(d1), seam = smoothstep(0.20, 0.03, wall + (vnoise(vO * 70.0) - 0.5) * 0.10) * exp(-fwidth(q.x + q.z) * 1.5) * (1.0 - 0.45 * neck);
         float tone = vnoise(vO * 9.0), grit = vnoise(vO * 120.0);
         alb = mix(vec3(0.085, 0.066, 0.040) * (0.45 + 0.9 * vnoise(vO * 26.0)), vec3(0.25, 0.225, 0.155), seam * (0.45 + 0.4 * tone));
-        alb = mix(alb, vec3(0.16, 0.145, 0.11) * (0.7 + 0.6 * grit), neck * 0.75);
+        alb = mix(alb, vec3(0.115, 0.102, 0.072) * (0.55 + 0.9 * grit) * (0.75 + 0.5 * tone), neck * 0.60);
         float pale = smoothstep(-0.05, -0.65, vON.y);
-        alb = mix(alb, vec3(0.44, 0.40, 0.29) * (0.42 + 0.35 * tone + 0.42 * smoothstep(0.02, 0.22, wall)), 0.66 * pale);
+        alb = mix(alb, vec3(0.44, 0.40, 0.29) * (0.36 + 0.35 * tone + 0.42 * smoothstep(0.02, 0.16, wall)), 0.66 * pale);
+        alb = mix(alb, vec3(0.105, 0.085, 0.055) * (0.7 + 0.6 * grit), pale * smoothstep(0.10, 0.26, wall) * (0.35 + 0.55 * tone) * step(0.22, abs(vO.x)));
         alb *= 0.70 + 0.6 * t.c.g;
         n = bump(n, vP, 0.0026 * smoothstep(0.0, 0.16, wall) * (1.0 - neck) * exp(-fwidth(q.x + q.z) * 1.2) + 0.0010 * grit);
         rough = 0.50 + 0.2 * tone;
@@ -708,7 +760,7 @@ void main() {
       // sixteen rust-coloured rays from the crown, widening towards the lappets; muscle bands run round the margin
       float wob = ang * 8.0 + (mottle - 0.5) * 0.7, rib = pow(abs(cos(wob)), mix(26.0, 7.0, sat(rr))) * smoothstep(0.22, 0.60, rr);
       float ring = 0.5 + 0.5 * sin(rr * 120.0 + (mottle - 0.5) * 9.0);
-      bool inner = part < 0.1 && dot(vec2(rr, vO.y / 0.43), vec2(rr, vO.y / 0.43)) < 0.86;
+      float lining = part < 0.1 ? smoothstep(0.96, 0.70, dot(vec2(rr, vO.y / 0.43), vec2(rr, vO.y / 0.43))) : 0.0;
       // glass glows where you look along it, and where the sun stands behind it
       float sunThru = pow(sat(dot(-V, uSun) * 0.5 + 0.5), 3.0), edgeOn = pow(1.0 - abs(dot(n, V)), 2.4);
       vec3 lit = uSunCol * daylight(vP.y) * (0.34 + 1.7 * sunThru) * (1.0 - uDark) * 0.44 + waterCol(n, vP.y) * 0.9 + 0.02;
@@ -719,7 +771,7 @@ void main() {
         k = mix(vec3(0.90, 0.42, 0.095), vec3(0.95, 0.60, 0.22), edgeOn);
         k = mix(k, vec3(0.36, 0.070, 0.010), rib * 0.85 + 0.25 * margin);
         k *= 0.80 + 0.30 * mottle + 0.16 * smoothstep(0.72, 0.85, fleck);
-        al = inner ? 0.05 + 0.16 * edgeOn + 0.10 * rib + 0.045 * ring * smoothstep(0.55, 0.9, rr) : 0.13 + 0.62 * edgeOn + 0.34 * rib + 0.10 * margin + 0.05 * mottle;
+        al = mix(0.13 + 0.62 * edgeOn + 0.34 * rib + 0.10 * margin + 0.05 * mottle, 0.04 + 0.12 * edgeOn + 0.08 * rib + 0.045 * ring * smoothstep(0.55, 0.9, rr), lining);
       } else if (part > 0.37) {
         k = vec3(0.30, 0.060, 0.016);
         al = 0.70 * smoothstep(1.3, 0.3, vC.a) * smoothstep(0.072, 0.100, vC.a);
@@ -729,7 +781,7 @@ void main() {
         al = (0.12 + 0.62 * edgeOn + 0.16 * veins) * fold * smoothstep(1.05, 0.25, vC.a);
       }
       c = k * lit * (0.50 + 0.6 * vC.r) + k * edgeOn * lit * 0.75;
-      c += vec3(0.9, 0.95, 1.0) * uSunCol * daylight(vP.y) * pow(sat(dot(reflect(-V, n), uSun)), 60.0) * (part < 0.1 && !inner ? 0.9 : 0.15) * (1.0 - uDark);
+      c += vec3(0.9, 0.95, 1.0) * uSunCol * daylight(vP.y) * pow(sat(dot(reflect(-V, n), uSun)), 60.0) * (part < 0.1 ? 0.9 - 0.75 * lining : 0.15) * (1.0 - uDark);
       oCol = vec4(fog(c, vP), al * through * exp(-distance(vP, uCam) * 0.012) * uFade);
       return;
     }

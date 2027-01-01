@@ -6,7 +6,7 @@ import { LAYERS } from './glsl';
 
 const PACKS: ReadonlyArray<readonly [string, number]> = [
   ['arch', 1061], ['city', 1243], ['hub', 1534], ['props', 396], ['colossus', 418], ['head', 368],
-  ['coral', 1110], ['growth', 1409], ['fan', 241], ['bommie', 403], ['relic', 614], ['flora', 496], ['rock', 1167], ['crystal', 482], ['ship', 686], ['fauna', 1021], ['fish', 183],
+  ['coral', 1108], ['growth', 1393], ['fan', 241], ['bommie', 403], ['relic', 614], ['flora', 496], ['rock', 1167], ['crystal', 482], ['ship', 686], ['fauna', 1021], ['fish', 183],
 ];
 const TEX_KB = 9071;
 

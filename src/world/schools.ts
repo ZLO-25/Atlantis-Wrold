@@ -38,4 +38,4 @@ export const FISH_SCHOOLS: ReadonlyArray<SchoolDef> = [
 
 /** A family of three in every anemone. */
 export const clownfish = (homes: ReadonlyArray<{ x: number; y: number; z: number; s: number }>): SchoolDef[] =>
-  homes.map((h, i) => s('clown', 3, [h.x, h.y + 0.62 * h.s, h.z], 0.16, 0.05, 0.35, i * 1.7, [0.42 * h.s, 0.16, 0.42 * h.s], 0.55));
+  homes.map((h, i) => s('clown', i ? 3 : 6, [h.x, h.y + 0.62 * h.s, h.z], 0.16, 0.05, 0.35, i * 1.7, [0.42 * h.s, 0.16, 0.42 * h.s], 0.55));

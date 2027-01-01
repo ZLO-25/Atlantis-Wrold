@@ -444,12 +444,14 @@ def whale(P):
     jaw = np.exp(-((zc - (-.018 + .010 * np.sin(y * 9) - .10 * np.clip(y - .15, 0, 1))) / .0046) ** 2) * (y < .225) * (np.abs(v[:, 0]) > .008 * L) * trunk
     d -= .006 * L * jaw
     rng = np.random.default_rng(2)
-    for k in range(26):                              # head tubercles
-        ty = rng.uniform(.015, .15)
+    knob = np.zeros(len(v))
+    for k in range(44):                              # head tubercles: three rows on the snout, one along each jaw
+        ty = rng.uniform(.012, .125)
         s = rng.choice([-1, 1])
-        a = rng.uniform(.15, 1.25)
+        a = [.10, .62, 1.18][k % 3] + rng.normal(0, .07)
         c = np.array([s * curve(wid, ty) * L * np.sin(a), (ty - .5) * L, curve(top, ty) * L * np.cos(a) * .95])
-        d += .010 * L * .55 * np.exp(-(np.linalg.norm(v - c, axis=1) / (.0055 * L)) ** 2)
+        knob = np.maximum(knob, .0038 * L * np.exp(-(np.linalg.norm(v - c, axis=1) / (.0066 * L)) ** 2))
+    d += knob
     d += .05 * np.exp(-(((np.abs(v[:, 0]) - .0815 * L) / .30) ** 2 + ((v[:, 1] + .305 * L) / .34) ** 2 + ((v[:, 2] + .026 * L) / .17) ** 2))      # heavy lids
     set_v(ob, v + n * d[:, None])
     skin(ob, BODY, lambda p: np.stack([np.clip(p[:, 1] / L + .5, 0, 1), np.clip((p[:, 2] / L - curve(bot, np.clip(p[:, 1] / L + .5, 0, 1))) / (curve(top, np.clip(p[:, 1] / L + .5, 0, 1)) - curve(bot, np.clip(p[:, 1] / L + .5, 0, 1))), 0, 1)], 1))
@@ -462,7 +464,7 @@ def whale(P):
     me.attributes['metal'].data.foreach_set('value', np.where(limb, FIN, BODY).astype(np.float32))
     x = Geo()
     for s in (1, -1):
-        x.merge(eye(.0052 * L, (s * .0785 * L, -.305 * L, -.026 * L), s, .85, 14))
+        x.merge(eye(.0078 * L, (s * .0785 * L, -.305 * L, -.026 * L), s, .85, 14))
     ob = join([ob, to_obj(x, 'x', smooth_angle=0)], 'whale')
     bake_ao(ob, 1.2, 32, False)
 
@@ -562,6 +564,16 @@ def turtle(P):
     for s in (1, -1):
         x.merge(eye(.0200, (s * .0712, -.858, .0440), s, .45, 16))
     ob = join([shell, soft, to_obj(x, 'x', smooth_angle=0)], 'turtle')
+    # a sea turtle cannot draw its head in: short thick neck, heavy head
+    v = get_v(ob)
+    near = smooth(.27, .17, np.abs(v[:, 0])) * (v[:, 1] < -.60)
+    y = v[:, 1]
+    back = np.where(y < -.78, .095, (-.60 - y) / .18 * .095) * near
+    big = 1 + .20 * smooth(-.70, -.80, y) * near
+    c = np.array([0, -.86, .030])
+    v = np.where(big[:, None] > 1, c + (v - c) * big[:, None], v)
+    v[:, 1] += back
+    set_v(ob, v)
     bake_ao(ob, .22, 40, False)
 
     def paint(p, n, c):
