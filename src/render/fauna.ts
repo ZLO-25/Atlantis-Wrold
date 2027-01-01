@@ -135,11 +135,13 @@ export class FishSchools {
     let b = set.slot[k * 3 + 1];
     let c = set.slot[k * 3 + 2];
     if (s.swirl) {
-      const rr = Math.hypot(a, c) * 0.94 + 0.06;
+      // a squat top: wide in the middle, drawn in above and below, every ring leaning its own way
+      const waist = Math.sqrt(Math.max(0.06, 1 - 0.80 * b * b)) * (b > 0 ? 1 : 1 + 0.25 * b);
+      const rr = (Math.hypot(a, c) * 0.94 + 0.06) * waist;
       const q = Math.atan2(c, a) + (t * 0.55) / (0.35 + rr);
       a = Math.cos(q) * rr;
       c = Math.sin(q) * rr;
-      b += 0.14 * Math.sin(t * 0.5 + rr * 5) + 0.26 * rr * Math.sin(q * 2 + t * 0.35 + b * 2) + 0.10 * Math.sin(q * 5 + t * 0.9 + k * 0.7);
+      b = b * 0.82 + 0.62 * rr * Math.sin(q + 1.3 * b + t * 0.12) + 0.10 * Math.sin(t * 0.5 + rr * 5) + 0.26 * rr * Math.sin(q * 2 + t * 0.35 + b * 2) + 0.10 * Math.sin(q * 5 + t * 0.9 + k * 0.7);
       a += 0.05 * Math.sin(t * 1.1 + k * 2.3);
       c += 0.05 * Math.cos(t * 1.3 + k * 1.9);
       if (k % 9 === 0) b = b * 1.25 - 0.18 * rr;        // stragglers fray the lower edge of the ball

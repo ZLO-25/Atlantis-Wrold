@@ -15,7 +15,7 @@ const F: Record<Family, (k: MaterialKit) => THREE.RawShaderMaterial> = {
   crystal: (k) => k.solid(1, 4.0, [0.8, 0.8, 0.85], [0.42, 0.36, 0.7, 0.9], { CRYSTAL: 1, CLIMB: '3.2' }),
   spire: (k) => k.solid(1, 4.0, [0.8, 0.8, 0.85], [0.42, 0.36, 0.7, 0.9], { CRYSTAL: 1, CLIMB: '9.0' }),
   isle: (k) => k.solid(1, 7.0, [0.95, 0.95, 0.95], [0.5, 0.36, 0.7, 0.9], { CRYSTAL: 1, CLIMB: '4.0' }),
-  coral: (k) => k.flora([0.0, 0.8], [0, 0.75, 0.25, 0.30], 0.42),
+  coral: (k) => k.flora([0.0, 0.8], [0, 0.48, 0.25, 0.30], 0.33),
   sponge: (k) => k.flora([0.0, 0.8], [0, 1.0, 0.15, 0.10], 0.30),
   soft: (k) => k.flora([0.05, 1.0], [0, 0.35, 0.6, 0.25], 0.30),
   fan: (k) => k.flora([0.1, 1.1], [0, 0.4, 0.6, 0.15], 0.35),
