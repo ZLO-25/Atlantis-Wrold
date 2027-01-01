@@ -100,7 +100,7 @@ float net(vec3 p, float b) { return texture(uCaustics, p, b).r; }
 #endif
 vec3 caustics(vec3 p) {
   float f = fract(uTime / 6.5) * 32.0, k = floor(f), w = f - k, k2 = mod(k + 1.0, 32.0);
-  vec2 uv = causUv(p), u1 = uv * 1.55, u2 = mat2(0.80, 0.60, -0.60, 0.80) * uv * 2.65 + vec2(0.37, 0.61);
+  vec2 uv = causUv(p), u1 = uv * 2.05, u2 = mat2(0.80, 0.60, -0.60, 0.80) * uv * 3.40 + vec2(0.37, 0.61);
   float soft = 0.15 + 0.75 * smoothstep(SURF - 20.0, 0.0, p.y);
   #if HQ == 2
     vec2 e = uSun.xz * 0.0019;
@@ -114,6 +114,7 @@ vec3 caustics(vec3 p) {
   float swell = net(vec3(uv.yx * 0.19 + 0.37, k), 3.0);     // long waves brighten and dim whole patches
   c = c * (0.55 + 2.6 * fine) * 2.3;
   c = c * c * 0.62 + c * 0.30;
+  c = c / (1.0 + 0.16 * c);                                            // the brightest knots must not burn out the sand
   float near = exp(-distance(p, uCam) * 0.020);                      // far away the net blurs into plain light
   return mix(vec3(1.0), c, 0.18 + 0.46 * near) * (0.60 + 1.60 * swell);
 }

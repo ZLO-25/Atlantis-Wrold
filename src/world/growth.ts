@@ -25,7 +25,7 @@ export const HABIT: Readonly<Record<string, Habit>> = {
   coral_tube: { r: 0.5, follow: 0.45, hues: [5, 2, 4, 1], sink: 0.05 },
   sponge_barrel: { r: 0.72, follow: 0.25, hues: [10, 2, 0, 10], sink: 0.1 },
   barnacles: { r: 0.44, follow: 1, hues: [11], sink: 0.02 },
-  fronds: { r: 0.22, follow: 0.7, hues: [10, 10, 12], sink: 0.01 },
+  fronds: { r: 0.22, follow: 0.7, hues: [13, 13, 12], sink: 0.01 },
   feather: { r: 0.3, follow: 0.6, hues: [6, 5, 10, 4], sink: 0.02 },
 };
 

@@ -38,9 +38,9 @@ const OF: Record<string, Family> = {
 };
 const OPT: Partial<Record<Family, BatchOptions>> = {
   coral: { far: 120, shadow: true, detail: 0.8 },
-  sponge: { far: 110, shadow: true, detail: 0.8 },
+  sponge: { far: 110, shadow: true, detail: 1.1 },
   soft: { far: 70, detail: 0.75 },
-  frond: { far: 36, detail: 0.7 },
+  frond: { far: 40, detail: 1.0 },
   fan: { far: 120, shadow: true, detail: 0.9 },
   anemone: { far: 60 },
   kelp: { far: 230, shadow: true, detail: 0.5 },

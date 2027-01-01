@@ -139,7 +139,9 @@ export class FishSchools {
       const q = Math.atan2(c, a) + (t * 0.55) / (0.35 + rr);
       a = Math.cos(q) * rr;
       c = Math.sin(q) * rr;
-      b += 0.12 * Math.sin(t * 0.5 + rr * 5) + 0.20 * rr * Math.sin(q * 2 + t * 0.35 + b * 2);
+      b += 0.14 * Math.sin(t * 0.5 + rr * 5) + 0.26 * rr * Math.sin(q * 2 + t * 0.35 + b * 2) + 0.10 * Math.sin(q * 5 + t * 0.9 + k * 0.7);
+      a += 0.05 * Math.sin(t * 1.1 + k * 2.3);
+      c += 0.05 * Math.cos(t * 1.3 + k * 1.9);
       if (k % 9 === 0) b = b * 1.25 - 0.18 * rr;        // stragglers fray the lower edge of the ball
     } else {
       a += 0.10 * Math.sin(t * 0.35 + k * 1.7);
@@ -247,7 +249,7 @@ export class FishSchools {
         const vz = set.vel[o + 2];
         const vl = Math.hypot(vx, vy, vz) || 1;
         e[t + 4] = vx / vl;
-        e[t + 5] = (vy / vl) * 0.7;
+        e[t + 5] = (vy / vl) * 0.9;
         e[t + 6] = vz / vl + 1e-4;
         e[t + 7] = set.phase[k];
         e[t + 8] = set.bend[k];

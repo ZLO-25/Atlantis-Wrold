@@ -26,15 +26,16 @@ float occ(vec3 p, vec3 n, float seed, float dist) {
   return clamp(1.0 - s * 1.55 / float(AO_TAPS), 0.0, 1.0);
 }
 void main() {
-  float z = textureLod(uDepth, vUv, 0.0).r;
-  vec3 p = world(vUv), r = p - uCam;
+  vec2 at = vUv - 0.5 / vec2(textureSize(uDepth, 0));       // the full-size pixel that speaks for this half-size one, never the seam between four
+  float z = textureLod(uDepth, at, 0.0).r;
+  vec3 p = world(at), r = p - uCam;
   float dist = length(r), seed = ign(gl_FragCoord.xy + 5.588238 * uFrame);
   vec3 d = r / dist;
   float ao = 1.0;
   if (z < 0.99999 && dist < 90.0) {
     vec2 e = 1.0 / uHalf;
-    vec3 dx1 = world(vUv + vec2(e.x, 0.0)) - p, dx2 = p - world(vUv - vec2(e.x, 0.0));
-    vec3 dy1 = world(vUv + vec2(0.0, e.y)) - p, dy2 = p - world(vUv - vec2(0.0, e.y));
+    vec3 dx1 = world(at + vec2(e.x, 0.0)) - p, dx2 = p - world(at - vec2(e.x, 0.0));
+    vec3 dy1 = world(at + vec2(0.0, e.y)) - p, dy2 = p - world(at - vec2(0.0, e.y));
     vec3 n = normalize(cross(dot(dx1, dx1) < dot(dx2, dx2) ? dx1 : dx2, dot(dy1, dy1) < dot(dy2, dy2) ? dy1 : dy2));
     ao = mix(1.0, occ(p, n, seed, dist), exp(-dist * 0.022));
   }
@@ -85,12 +86,13 @@ in vec2 vUv;
 out vec4 oCol;
 float lin(float d) { return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
 void main() {
-  float z = lin(textureLod(uDepth, vUv, 0.0).r), w = 0.0;
+  vec2 h = 0.5 / vec2(textureSize(uDepth, 0));
+  float z = lin(textureLod(uDepth, vUv - h, 0.0).r), w = 0.0;
   vec4 s = vec4(0.0);
-  for (int i = -3; i <= 3; i++) {
-    vec2 q = vUv + uDir * float(i) * 1.25;
-    float dz = abs(lin(textureLod(uDepth, q, 0.0).r) - z);
-    float k = exp(-float(i * i) * 0.16) * exp(-dz / (0.05 * z + 0.05));
+  for (int i = -4; i <= 4; i++) {
+    vec2 q = vUv + uDir * float(i);      // whole steps: in-between ones would mix an animal with the water behind it
+    float dz = abs(lin(textureLod(uDepth, q - h, 0.0).r) - z);
+    float k = exp(-float(i * i) * 0.12) * exp(-dz / (0.05 * z + 0.05));
     s += textureLod(uSrc, q, 0.0) * k;
     w += k;
   }
@@ -140,15 +142,24 @@ out vec4 oCol;
 float lin(float d) { return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
 void main() {
   float z = lin(texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r);
-  vec2 p = vUv * uHalf - 0.5, i = floor(p), f = p - i;   // depth-aware upsampling keeps halos off silhouettes
+  vec2 h = 0.5 / vec2(textureSize(uDepth, 0)), p = (vUv + h) * uHalf - 0.5, i = floor(p), f = p - i;   // depth-aware upsampling keeps halos off silhouettes
   vec4 s = vec4(0.0);
   float w = 0.0;
   for (int k = 0; k < 4; k++) {
     vec2 o = vec2(k & 1, k >> 1), q = (i + o + 0.5) / uHalf;
     float b = mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y);
-    float g = b / (0.02 + abs(lin(textureLod(uDepth, q, 0.0).r) - z) / z) + 1e-5;
+    float g = b / (0.02 + abs(lin(textureLod(uDepth, q - h, 0.0).r) - z) / z) + 1e-5;
     s += textureLod(uVol, q, 0.0) * g;
     w += g;
+  }
+  if (w < 9.0) {                 // a silhouette: none of the four lies on this surface, so look one ring further out
+    for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) {
+      vec2 o = vec2(x, y), q = (i + o + 0.5) / uHalf, d = o - f;
+      float r = abs(lin(textureLod(uDepth, q - h, 0.0).r) - z) / z;
+      float g = 40.0 * exp(-dot(d, d) * 0.8) * step(r, 0.12);
+      s += textureLod(uVol, q, 0.0) * g;
+      w += g;
+    }
   }
   s /= w;
   vec3 c = texelFetch(uHdr, ivec2(gl_FragCoord.xy), 0).rgb * s.a + s.rgb;
@@ -207,7 +218,8 @@ void main() {
   vec3 hc = enc(h.rgb);
   float n = h.a * 64.0 * keep, px = length(mv * uOut);
   vec3 a = max(lo, m1 - sd * uLong), b = min(hi, m1 + sd * uLong);
-  a = mix(a, lo, 0.35); b = mix(b, hi, 0.35);
+  float trust = mix(0.95, 0.35, clamp(px * 0.12, 0.0, 1.0));   // slow pictures may keep the in-between colours that make an edge smooth
+  a = mix(a, lo, trust); b = mix(b, hi, trust);
   // pull the old colour toward the box of its new neighbours instead of cutting it off per channel
   vec3 mid = 0.5 * (a + b), ext = 0.5 * (b - a) + 1e-4, off = hc - mid, u = abs(off / ext);
   float over = max(u.x, max(u.y, u.z));
@@ -281,8 +293,9 @@ void main() {
   // contrast-aware sharpening gives back what averaging takes away
   vec3 a = px(vUv + vec2(e.x, 0.0)), b = px(vUv - vec2(e.x, 0.0)), d = px(vUv + vec2(0.0, e.y)), f = px(vUv - vec2(0.0, e.y));
   vec3 mn = min(mid, min(min(a, b), min(d, f))), mx = max(mid, max(max(a, b), max(d, f)));
-  vec3 amp = sqrt(clamp(min(mn, 2.0 - mx) / max(mx, 1e-3), 0.0, 1.0)), w = -amp * 0.145;
-  hdr = max(hdr + ((a + b + d + f) * w + mid) / (1.0 + 4.0 * w) - mid, 0.0);
+  vec3 amp = sqrt(clamp(min(mn, 2.0 - mx) / max(mx, 1e-3), 0.0, 1.0)), w = -amp * 0.105;
+  hdr += clamp(((a + b + d + f) * w + mid) / (1.0 + 4.0 * w), mn * 0.97, mx * 1.02) - mid;      // never past its neighbours, so no halos
+  hdr = max(hdr, 0.0);
   if (uLens.y > 0.0) { vec4 k = textureLod(uBokeh, vUv, 0.0); hdr = mix(hdr, k.rgb, k.a); }
   vec3 col = hdr + textureLod(uBloom, vUv, 0.0).rgb * 0.085;
   col *= uExpo * (1.0 - r2 * 0.75);
