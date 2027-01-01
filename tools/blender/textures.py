@@ -109,158 +109,13 @@ def save(name, col, h, strength, q=88):
     os.makedirs(OUT, exist_ok=True)
     col = np.clip(col, 0, 1)
     Image.fromarray((col * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/{name}_c.webp', quality=q, method=5)
-    nm = height_to_normal(h, strength)
+    nm = height_to_normal(h, strength) * (1, -1)            # v runs down the image, unlike the relief strip
     img = np.dstack([nm * 0.5 + 0.5, norm01(h, 0.1, 99.9)])
     Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/{name}_n.webp', quality=q + 2, method=5)
     print('tex', name)
 
 
 # ---------------------------------------------------------------- layers
-def stone():
-    """Weathered limestone / marble, ~4 m tile."""
-    big = spectral(1, 2.6, 1, 10)
-    mid = spectral(2, 1.9, 6, 90)
-    fine = spectral(3, 1.0, 60, 500)
-    d, _ = worley(4, 5200, 1.0, 1)
-    size = spectral(5, 2.0, 2, 30)
-    pits = np.clip(1 - d[..., 0] / (0.16 + 0.36 * smooth(0.52, 0.85, size)), 0, 1) * smooth(0.45, 0.62, size)
-    cr = cracks(6, 9, 0.028, 18, 0.55)
-    crf = cracks(9, 60, 0.05, 10, 0.32)
-    chisel = spectral(12, 1.4, 20, 160, aniso=(0.25, 1.4))
-    h = 0.42 * big + 0.30 * mid + 0.10 * fine + 0.09 * chisel - 0.42 * pits - 0.42 * cr - 0.16 * crf
-    base = lerpc([0.70, 0.66, 0.57], [0.52, 0.51, 0.46], big)
-    base = base * (0.80 + 0.34 * mid[..., None]) * (0.90 + 0.2 * fine[..., None])
-    vein = ridged(14, 2.8, 1, 26, 5.0)
-    base = mix(base, np.array([0.46, 0.42, 0.36]), 0.30 * vein[..., None])
-    rust = smooth(0.62, 0.9, spectral(15, 2.3, 2, 40))
-    base = mix(base, np.array([0.55, 0.41, 0.27]), 0.36 * rust[..., None])
-    dark = np.clip(pits * 0.75 + cr * 0.8 + crf * 0.4, 0, 1)
-    base *= (1 - 0.68 * dark)[..., None]
-    base *= (0.78 + 0.44 * cavity(h, 5))[..., None]
-    save('stone', base, h, 9.0)
-
-
-def rock():
-    """Jagged reef rock, ~6 m tile."""
-    w = [spectral(20 + i, 2.2, 2, 40) - 0.5 for i in range(2)]
-    d, ids = worley(22, 60, 1.0, 2)
-    cell = warp(d[..., 0], w[0] * 190, w[1] * 190)
-    r1, r2 = ridged(23, 2.2, 2, 40, 1.4), ridged(24, 1.8, 10, 160, 1.2)
-    fine = spectral(25, 1.1, 50, 500)
-    dp, _ = worley(26, 2600, 1.0, 1)
-    pock = np.clip(1 - dp[..., 0] * 2.0, 0, 1) * smooth(0.4, 0.7, spectral(27, 2, 2, 30))
-    h = 0.42 * (1 - cell) + 0.34 * r1 + 0.16 * r2 + 0.10 * fine - 0.30 * pock
-    t = spectral(28, 2.4, 1, 20)
-    c = lerpc([0.30, 0.28, 0.25], [0.47, 0.42, 0.35], t)
-    c = mix(c, np.array([0.24, 0.27, 0.22]), (0.55 * smooth(0.5, 0.8, spectral(29, 2.2, 2, 50)))[..., None])
-    c *= (0.62 + 0.74 * cavity(h, 9))[..., None] * (0.86 + 0.28 * fine[..., None])
-    save('rock', c, h, 13.0)
-
-
-def sand():
-    """Rippled sea-floor sand, ~5 m tile."""
-    y, x = (np.mgrid[0:N, 0:N]) / N
-    w1, w2 = spectral(30, 2.8, 1, 7) - 0.5, spectral(31, 2.6, 2, 18) - 0.5
-    ph = 2 * np.pi * (15 * y + 3 * x) + w1 * 17 + w2 * 6.5
-    rip = 0.5 + 0.5 * np.sin(ph + 0.55 * np.sin(ph))
-    rip = rip ** 0.85
-    amp = 0.35 + 0.65 * spectral(32, 2.5, 1, 8)
-    grain = spectral(33, 0.2, 120, 512)
-    lump = spectral(34, 2.2, 2, 30)
-    d, ids = worley(35, 3600, 1.0, 1)
-    pick = rng(36).random(3600)[ids[..., 0] % 3600]
-    shell = np.clip(1 - d[..., 0] * 5.2, 0, 1) * (pick > 0.90)
-    h = 0.50 * rip * amp + 0.24 * lump + 0.05 * grain + 0.30 * shell ** 0.5
-    c = lerpc([0.62, 0.54, 0.41], [0.79, 0.72, 0.58], np.clip(rip * amp * 0.7 + lump * 0.4, 0, 1))
-    c *= (0.86 + 0.26 * grain[..., None])
-    dark = smooth(0.62, 0.9, spectral(37, 1.0, 40, 400)) * (1 - rip * amp)
-    c = mix(c, np.array([0.34, 0.29, 0.22]), (0.5 * dark)[..., None])
-    tint = np.array([[0.88, 0.84, 0.78], [0.72, 0.52, 0.42], [0.55, 0.5, 0.46]])[(ids[..., 0] * 7) % 3]
-    c = mix(c, tint, np.clip(shell * 3, 0, 1)[..., None])
-    save('sand', c, h, 10.0)
-
-
-def rubble():
-    """Coral rubble, pebbles and shell hash, ~3 m tile."""
-    h = np.zeros((N, N))
-    c = np.ones((N, N, 3)) * np.array([0.46, 0.40, 0.31])
-    g = rng(40)
-    pal = np.array([[0.66, 0.60, 0.50], [0.50, 0.45, 0.38], [0.74, 0.70, 0.63], [0.42, 0.37, 0.33],
-                    [0.60, 0.45, 0.39], [0.47, 0.50, 0.43], [0.72, 0.62, 0.50]])
-    for layer, (cnt, amp) in enumerate([(3000, 0.35), (1100, 0.6), (330, 0.95)]):
-        d, ids = worley(41 + layer, cnt, 1.0, 2)
-        m = ids[..., 0].max() + 1
-        rad = 0.38 + 0.22 * g.random(m)[ids[..., 0]]
-        keep = g.random(m)[ids[..., 0]] > (0.05 + 0.24 * layer)
-        wob = (spectral(45 + layer, 2, 6, 60) - 0.5) * 0.30
-        dome = np.clip(1 - ((d[..., 0] + wob) / rad) ** 2, 0, 1) ** 0.6 * keep
-        nh = dome * amp + (g.random(m)[ids[..., 0]] * 0.15 * keep)
-        top = nh > h
-        col = pal[g.integers(0, len(pal), m)[ids[..., 0]]] * (0.78 + 0.38 * g.random(m)[ids[..., 0]])[..., None]
-        sel = (top & (dome > 0.02))[..., None]
-        c = np.where(sel, col * (0.55 + 0.5 * dome[..., None]), c)
-        h = np.where(top, nh, h)
-    fine = spectral(48, 0.9, 40, 500)
-    h = blur(h, 0.8) + 0.10 * fine
-    c *= (0.82 + 0.36 * fine[..., None]) * (0.62 + 0.76 * cavity(h, 7))[..., None]
-    save('rubble', c, h, 9.0)
-
-
-def algae():
-    """Matted turf algae and silt, ~2.5 m tile."""
-    strand = np.zeros((N, N))
-    for i, (ax, ay) in enumerate([(0.18, 1.3), (1.3, 0.18), (0.5, 1.0), (1.0, 0.45)]):
-        s = spectral(50 + i, 0.9, 24, 420, aniso=(ax, ay))
-        gate = smooth(0.42, 0.62, spectral(56 + i, 2.2, 3, 26))
-        strand = np.maximum(strand, s * gate)
-    clump = spectral(60, 2.0, 4, 60)
-    d, _ = worley(61, 520, 1.0, 1)
-    tuft = np.clip(1 - d[..., 0] * 1.35, 0, 1)
-    h = 0.45 * strand + 0.34 * clump + 0.30 * tuft
-    t = spectral(62, 2.3, 1, 24)
-    c = lerpc([0.15, 0.20, 0.09], [0.33, 0.33, 0.15], np.clip(h * 1.05, 0, 1))
-    c = mix(c, np.array([0.29, 0.20, 0.11]), (0.75 * smooth(0.52, 0.8, t))[..., None])
-    c = mix(c, np.array([0.11, 0.24, 0.17]), (0.6 * smooth(0.6, 0.9, spectral(63, 2.2, 2, 30)))[..., None])
-    c *= (0.52 + 0.96 * cavity(h, 6))[..., None]
-    save('algae', c, h, 9.0)
-
-
-def crust():
-    """Encrusting coralline algae, sponge and barnacles, ~2.5 m tile."""
-    wx, wy = spectral(70, 2.3, 3, 50) - 0.5, spectral(71, 2.3, 3, 50) - 0.5
-    d, ids = worley(72, 70, 1.0, 2)
-    d0 = warp(d[..., 0], wx * 130, wy * 130)
-    e = warp(d[..., 1] - d[..., 0], wx * 130, wy * 130)
-    n = N
-    yy, xx = np.mgrid[0:n, 0:n]
-    ii = ids[(np.round(yy + wy * 130).astype(int)) % n, (np.round(xx + wx * 130).astype(int)) % n, 0]
-    pal = np.array([[0.52, 0.23, 0.31], [0.62, 0.36, 0.42], [0.42, 0.18, 0.27], [0.67, 0.36, 0.14], [0.60, 0.51, 0.36],
-                    [0.38, 0.27, 0.42], [0.70, 0.62, 0.50], [0.34, 0.37, 0.22], [0.58, 0.20, 0.15]])
-    g = rng(73)
-    c = pal[g.integers(0, len(pal), 200)[ii]] * (0.8 + 0.4 * g.random(200)[ii])[..., None]
-    knob, kid = worley(74, 1500, 1.0, 1)
-    knobs = np.clip(1 - knob[..., 0] ** 2 * 2.4, 0, 1)
-    poly, _ = worley(75, 9000, 0.9, 1)
-    pol = np.clip(poly[..., 0] * 1.6, 0, 1)
-    rim = smooth(0.0, 0.16, e)
-    thick = (0.25 + 0.75 * g.random(200)[ii])
-    h = rim * thick * 0.55 + 0.28 * knobs * rim + 0.08 * pol + 0.10 * spectral(76, 1.2, 20, 400)
-    # barnacles: little craters
-    b, bid = worley(77, 700, 1.0, 1)
-    on = (g.random(800)[bid[..., 0]] > 0.80) & (spectral(78, 2.2, 2, 12) > 0.52)
-    r = b[..., 0]
-    cone = np.clip(1 - np.abs(r - 0.19) / 0.17, 0, 1) * on
-    hole = (r < 0.12) & on
-    h = np.maximum(h, cone * 1.15) - 0.45 * hole
-    c = mix(c, np.array([0.74, 0.71, 0.65]), np.clip(cone * 1.6, 0, 1)[..., None])
-    c = np.where(hole[..., None], np.array([0.10, 0.09, 0.09]), c)
-    c *= (0.62 + 0.72 * cavity(h, 6))[..., None] * (0.86 + 0.28 * knobs[..., None])
-    c = mix(c, c.mean(-1, keepdims=True) * np.array([1.02, 0.98, 0.88]), 0.42)
-    c = mix(np.array([0.34, 0.31, 0.25]), c, (0.45 + 0.55 * rim)[..., None])
-    c = mix(c, np.array([0.36, 0.33, 0.26]), (0.6 * smooth(0.45, 0.7, spectral(79, 2.2, 2, 30)))[..., None])
-    save('crust', c, blur(h, 0.6), 9.0)
-
-
 def bronze():
     """Orichalcum: hammered copper-gold with verdigris, ~3 m tile."""
     d, _ = worley(80, 420, 0.9, 1)
@@ -278,34 +133,6 @@ def bronze():
     c = mix(c, np.array([0.17, 0.10, 0.06]), (0.6 * edge)[..., None])
     c *= (0.86 + 0.28 * fine[..., None])
     save('bronze', c, h, 8.0)
-
-
-def wood():
-    """Waterlogged ship planks, grain along U, ~3 m tile, 8 planks."""
-    y, x = (np.mgrid[0:N, 0:N]) / N
-    p = 8
-    pid = np.floor(y * p).astype(int)
-    fy = y * p - pid
-    g = rng(90)
-    grain = np.zeros((N, N))
-    tone = np.zeros((N, N))
-    src = spectral(91, 1.7, 3, 300, aniso=(9.0, 0.55))
-    src2 = spectral(92, 1.2, 8, 500, aniso=(14.0, 0.8))
-    for i in range(p):
-        m = pid == i
-        grain[m] = np.roll(0.6 * src + 0.4 * src2, int(g.integers(0, N)), 1)[m]
-        tone[m] = g.random()
-    gap = np.clip(1 - np.minimum(fy, 1 - fy) / 0.035, 0, 1)
-    wob = spectral(93, 2.2, 1, 10, aniso=(3, 1))
-    split = np.clip(1 - np.abs(grain - 0.5) * 16, 0, 1) * smooth(0.6, 0.8, spectral(94, 2.2, 2, 30, aniso=(4, 1)))
-    d, _ = worley(95, 1500, 1.0, 1)
-    worm = np.clip(1 - d[..., 0] * 6.0, 0, 1) * smooth(0.55, 0.75, spectral(96, 2, 2, 20))
-    h = 0.35 * grain + 0.16 * wob + 0.22 * tone - 0.75 * gap - 0.45 * split - 0.4 * worm
-    c = lerpc([0.17, 0.12, 0.08], [0.41, 0.31, 0.21], np.clip(grain * 0.8 + tone * 0.35, 0, 1))
-    c = mix(c, np.array([0.40, 0.40, 0.35]), (0.42 * smooth(0.5, 0.85, spectral(97, 2.0, 2, 60)))[..., None])
-    c *= (1 - 0.85 * np.clip(gap + 0.7 * split + worm, 0, 1))[..., None]
-    c *= (0.75 + 0.5 * cavity(h, 4))[..., None]
-    save('wood', c, blur(h, 0.5), 10.0)
 
 
 def polyp():
@@ -341,45 +168,6 @@ def skin():
     v = 0.74 + 0.20 * (m1 - 0.5) + 0.14 * (m2 - 0.5) + 0.30 * scr
     h = 0.30 * m1 + 0.12 * m2 - 0.3 * scr
     save('skin', np.stack([v, v, v], -1), h, 5.0)
-
-
-def paving():
-    """Irregular worn flagstones with silt in the joints, ~7 m tile."""
-    g = rng(120)
-    rows = 6
-    y, x = (np.mgrid[0:N, 0:N]) / N
-    wx, wy = (spectral(121, 2.2, 2, 40) - 0.5) * 0.014, (spectral(122, 2.2, 2, 40) - 0.5) * 0.014
-    X, Y = (x + wx) % 1, (y + wy) % 1
-    ry = np.floor(Y * rows).astype(int) % rows
-    fy = Y * rows - np.floor(Y * rows)
-    edge = np.minimum(fy, 1 - fy) / rows
-    sid = np.zeros((N, N), int)
-    for r in range(rows):
-        cuts = np.sort((np.arange(5) + 0.22 + 0.56 * g.random(5)) / 5)
-        m = ry == r
-        xx = X[m]
-        k = np.searchsorted(cuts, xx) % 5
-        lo, hi = cuts[(k - 1) % 5], cuts[k]
-        dl, dr_ = (xx - lo) % 1, (hi - xx) % 1
-        edge[m] = np.minimum(edge[m], np.minimum(dl, dr_))
-        sid[m] = r * 5 + k
-    lift = g.random(40)[sid]
-    tilt = (g.random((40, 2))[sid] - 0.5)
-    joint = 1 - smooth(0.002, 0.0125, edge)
-    round_ = smooth(0.0, 0.03, edge)
-    big, mid, fine = spectral(123, 2.3, 2, 14), spectral(124, 1.8, 8, 120), spectral(125, 1.0, 60, 500)
-    cr = cracks(126, 26, 0.03, 10, 0.42) * (1 - joint)
-    h = 0.55 * round_ * (0.72 + 0.28 * lift) + 0.18 * mid + 0.06 * fine + 0.12 * big - 0.30 * cr
-    h += 0.10 * (tilt[..., 0] * (X * 5 % 1) + tilt[..., 1] * fy)
-    c = lerpc([0.60, 0.56, 0.48], [0.47, 0.46, 0.42], g.random(40)[sid])
-    c *= (0.80 + 0.36 * mid[..., None]) * (0.92 + 0.16 * fine[..., None])
-    c = mix(c, np.array([0.30, 0.31, 0.21]), (0.42 * smooth(0.5, 0.85, spectral(127, 2.2, 2, 40)))[..., None])
-    c = mix(c, np.array([0.49, 0.42, 0.32]), joint[..., None])
-    c *= (1 - 0.6 * cr)[..., None] * (0.72 + 0.56 * cavity(h, 7))[..., None]
-    save('paving', c, h, 9.0)
-
-
-LAYERS = [stone, rock, sand, rubble, algae, crust, bronze, wood, polyp, skin, paving]
 
 
 # ---------------------------------------------------------------- relief atlas
@@ -528,6 +316,9 @@ def caustics(size=512, frames=32, cols=8):
     out = np.clip(np.sqrt(np.clip(atlas, 0, 6) / 6), 0, 1)
     Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/caustics.webp', quality=74, method=5)
     print('tex caustics', atlas.mean(), atlas.max())
+
+
+LAYERS = [bronze, polyp, skin]                             # everything else is scanned, see scans.py
 
 
 def main():

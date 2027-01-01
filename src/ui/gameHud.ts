@@ -157,7 +157,7 @@ export class GameHud {
     put(this.hint, this.say(o.hint));
     const steps = goal.total > 1 ? '◆'.repeat(goal.done) + '◇'.repeat(Math.max(0, goal.total - goal.done)) : '';
     put(this.bar, steps);
-    put(this.counts, `${T.relics} ${game.relics.size}/30 · ${T.species} ${game.scans.size}/14`);
+    put(this.counts, `${T.relics} ${game.relics.size}/30 · ${T.species} ${game.scans.size}/17`);
     this.switchBtn.classList.toggle('hidden', game.objectives(cam.pos as [number, number, number]).length < 2);
 
     const hunted = game.mode === 'expedition';

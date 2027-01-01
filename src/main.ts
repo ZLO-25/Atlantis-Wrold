@@ -7,7 +7,8 @@ import { TelemetryTracker } from './core/telemetry';
 import { BESTIARY } from './gameplay/bestiary';
 import { Expedition, type GameEvent, type GameMode, type Prompt, SAVE_KEY, SPECIES_IDS, type SpeciesId } from './gameplay/expedition';
 import { CONDUIT_LORE, STELE_LORE } from './gameplay/loreData';
-import { DiveController, SpatialColliderGrid, findNearestManta, getTourCamera } from './gameplay/physics';
+import { getTourCamera, type Live, TOUR_DURATION_SEC } from './gameplay/tour';
+import { DiveController, SpatialColliderGrid, findNearestManta } from './gameplay/physics';
 import { QUEST_STORAGE_KEY, QuestStateMachine } from './gameplay/questState';
 import { Wildlife } from './gameplay/wildlife';
 import { GAME_TEXT, type GameText, forTouch } from './i18n/gameText';
@@ -21,7 +22,7 @@ import { type CodexTab, type CollectionSnapshot, ModalController, type SettingsS
 import { PhotoModeController } from './ui/photoMode';
 import { type WorldBundle, bakeWorld } from './world/bake';
 import type { LayoutPhase } from './world/layout';
-import { DISTRICTS, type DistrictId, TOUR_DURATION_SEC, TOUR_POSES } from './world/landmarks';
+import { DISTRICTS, type DistrictId, TOUR_POSES } from './world/landmarks';
 import type { WorldWorkerMessage } from './worker/world.worker';
 
 type AppMode = 'title' | 'explore' | 'tour' | 'photo' | 'fallback';
@@ -126,7 +127,7 @@ function titleCamera(t: number, wide: boolean): { pos: Vec3; fwd: Vec3; right: V
 }
 
 /** Reach and apparent half width used when the scanner looks for an animal. */
-const SCAN_REACH: Partial<Record<SpeciesId, [number, number]>> = { whale: [110, 7], manta: [46, 3], reef_shark: [48, 2.2], giant_shark: [44, 4], turtle: [30, 1.4], jelly: [32, 1.6] };
+const SCAN_REACH: Partial<Record<SpeciesId, [number, number]>> = { whale: [110, 7], manta: [46, 3], reef_shark: [48, 2.2], giant_shark: [44, 4], turtle: [30, 1.4], jelly: [32, 1.6], nettle: [34, 1.6] };
 
 function promptText(p: Prompt, T: GameText): string {
   if (!p) return '';
@@ -472,7 +473,7 @@ async function bootstrap(): Promise<void> {
       enterMode('explore');
     },
     onExitTour: () => {
-      const c = getTourCamera(tourTime);
+      const c = tourCam();
       diver.pos = [c.pos[0], c.pos[1], c.pos[2]];
       diver.vel = [0, 0, 0];
       diver.lookAt(c.target);
@@ -542,9 +543,11 @@ async function bootstrap(): Promise<void> {
   });
 
   /* ---------------------------------------------------------------- frame */
-  interface Cam { pos: Vec3; fwd: Vec3; right: Vec3; up: Vec3; fovScale: number }
+  interface Cam { pos: Vec3; fwd: Vec3; right: Vec3; up: Vec3; fovScale: number; focus?: number; aperture?: number }
+  const live: Live = (kind, i) => wild.creatures.filter((c) => c.kind === kind)[i];
+  const tourCam = (): ReturnType<typeof getTourCamera> => getTourCamera(tourTime, live);
   const camera = (): Cam => {
-    if (appMode === 'tour') return { ...getTourCamera(tourTime), fovScale: 1 };
+    if (appMode === 'tour') return tourCam();
     if (appMode === 'title') return { ...titleCamera(simTime, canvas.width > canvas.height), fovScale: 1 };
     const b = diver.getCameraBasis(simTime);
     if (shake > 0) {
@@ -573,7 +576,7 @@ async function bootstrap(): Promise<void> {
   const frameParams = (cam: Cam, dt: number, rafMs: number, frozen: boolean): RenderFrameParams => ({
     timeSec: simTime, dtSec: dt, rafDeltaMs: rafMs, camPos: cam.pos, camFwd: cam.fwd, camRight: cam.right, camUp: cam.up, fovScale: cam.fovScale,
     spotlightIntensity: appMode === 'explore' || appMode === 'photo' ? diver.spotlightIntensity : cam.pos[1] < -45 ? 0.8 : 0,
-    sonarOrigin: diver.sonarOrigin, sonarRadius: diver.sonarRadius, astrolabeAwake: quest.getProgress().astrolabeAwakeT, view: view(cam),
+    sonarOrigin: diver.sonarOrigin, sonarRadius: diver.sonarRadius, astrolabeAwake: quest.getProgress().astrolabeAwakeT, view: view(cam), focus: cam.focus, aperture: cam.aperture,
     sunDir: appMode === 'photo' ? photo.getSunDirection() : undefined, frozen,
   });
 

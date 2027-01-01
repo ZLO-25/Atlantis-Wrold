@@ -8,8 +8,8 @@ import {
   SpatialColliderGrid,
   WATER_HARD_Y,
   computeMantaWorldPos,
-  getTourCamera,
 } from '../gameplay/physics';
+import { getTourCamera } from '../gameplay/tour';
 import {
   ALL_CONDUITS_MASK,
   QuestStateMachine,
@@ -268,7 +268,7 @@ describe('Lore data & Tour camera coverage', () => {
       expect(Math.hypot(...cam.up)).toBeCloseTo(1, 5);
 
       const floorY = terrainHeight(cam.pos[0], cam.pos[2]);
-      expect(cam.pos[1]).toBeGreaterThan(floorY + 1.8);
+      expect(cam.pos[1]).toBeGreaterThan(floorY + (cam.macro ? 0.4 : 1.8));
       if (cam.pos[1] < minTourY) minTourY = cam.pos[1];
     }
     expect(minTourY).toBeLessThan(-60);

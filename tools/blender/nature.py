@@ -1,4 +1,4 @@
-"""Reef life, rocks and crystals.
+"""Sea fans, weeds, small animals, rocks and crystals. Corals and sponges live in reef.py.
 
 Organic meshes reuse the vertex colour slots of kit.py with a different meaning:
   R ambient occlusion, G root-to-tip gradient, B glow, A sway weight (0 stiff .. 1 free tip)
@@ -12,7 +12,7 @@ import bpy
 import numpy as np
 
 from kit import TAU, Geo, Pack, bake_ao, cell, decimate, displace, dup, fbm, get_n, get_v, grid_faces, join, lathe, mod, noise, remesh, reset, set_v, shade, smooth, to_obj, xform
-from statue import largest, tubes
+from statue import tubes
 
 
 def unit(v):
@@ -30,93 +30,7 @@ def grown(ramp, sway=0.0, glow=0.0, low=0.0, high=1.0):
     return fn
 
 
-def branch(rng, p, d, r, L, depth, spread, lift, kids, out, taper=.72, wob=.12, n=9):
-    t = np.linspace(0, 1, n)
-    side = unit(rng.normal(size=3))
-    P = p + d * (L * t)[:, None] + side * (np.sin(t * np.pi) * L * wob)[:, None] + np.array([0, 0, lift]) * (L * t ** 2 * .3)[:, None]
-    out.append((P, r * (1 - (1 - taper) * t)))
-    if depth == 0:
-        return
-    k = rng.integers(*kids)
-    az = rng.random() * TAU
-    e1 = unit(np.cross(d, [0.3, .2, 1.0]))
-    e2 = np.cross(d, e1)
-    for i in range(k):
-        a = az + i * TAU / k + rng.normal() * .3
-        s = spread * rng.uniform(.7, 1.25)
-        nd = unit(d * np.cos(s) + (e1 * np.cos(a) + e2 * np.sin(a)) * np.sin(s) + np.array([0, 0, lift]) * .35)
-        at = rng.uniform(.55, .98) if i else .98
-        q = P[int(at * (n - 1))]
-        branch(rng, q, nd, r * taper * rng.uniform(.85, 1), L * rng.uniform(.66, .92), depth - 1, spread, lift, kids, out, taper, wob, n)
-
-
 # ---------------------------------------------------------------- corals
-def staghorn(P):
-    for name, seed, stems, spread, scale in (('coral_stag', 3, 11, .62, 1.0), ('coral_antler', 8, 7, .80, 1.25)):
-        rng = np.random.default_rng(seed)
-        paths = []
-        for k in range(stems):
-            a = k * 2.4
-            b = .2 + .9 * (k / stems)
-            d = unit([np.cos(a) * b, np.sin(a) * b, 1.0])
-            branch(rng, np.array([np.cos(a), np.sin(a), 0]) * .30 * np.sqrt(k / stems) * scale, d, .085 * scale, .52 * scale, 3, spread, .35, (2, 4), paths)
-        g = tubes([(p, np.maximum(r, .024)) for p, r in paths], 7)
-        ob = to_obj(g, name, smooth_angle=0)
-        remesh(ob, .022 * scale, 1)
-        displace(ob, lambda v, n: .012 * noise(v, 9, 2) + .008 * np.clip(noise(v, 24, 5), 0, 1))
-        largest(ob, .03)
-        decimate(ob, 11000)
-        shade(ob, 0)
-        bake_ao(ob, .8, 40)
-        top = get_v(ob)[:, 2].max()
-        P.lods(name, ob, (None, 3000, 700), paint=grown(None, .10, low=.1, high=top))
-
-
-def table(P):
-    rng = np.random.default_rng(5)
-    g = Geo()
-    R = 1.7
-    def rim(r, z, a):
-        q = np.stack([np.cos(a), np.sin(a), 0 * a], -1)
-        return r * (1 + .16 * noise(q, 1.6, 4) + .07 * noise(q, 5, 9))
-    g.merge(lathe([(.001, -.1), (.34, -.1), (.22, .25), (.26, .55), (.75, .82), (1.35, .96), (1.70, 1.05), (1.72, 1.10), (1.30, 1.08), (.7, 1.02), (.001, 1.0)], 96, rim))
-    base = to_obj(g, 'plate', smooth_angle=0)
-    paths = []
-    for k in range(420):
-        r = R * np.sqrt(rng.random()) * .98
-        a = k * 2.39996
-        q = np.array([np.cos(a), np.sin(a), 0])
-        rr = r * (1 + .16 * noise(q[None], 1.6, 4)[0] + .07 * noise(q[None], 5, 9)[0])
-        z = 1.0 + .07 * (r / R)
-        d = unit([q[0] * r * .45 + rng.normal() * .22, q[1] * r * .45 + rng.normal() * .22, 1])
-        L = rng.uniform(.10, .24)
-        t = np.linspace(0, 1, 5)
-        paths.append((np.array([q[0] * rr, q[1] * rr, z - .03]) + d * (L * t)[:, None], .040 * (1 - .45 * t)))
-    ob = join([base, to_obj(tubes(paths, 5), 'n', smooth_angle=0)], 'coral_table')
-    remesh(ob, .026, 1)
-    decimate(ob, 14000)
-    shade(ob, 0)
-    bake_ao(ob, .6, 40)
-    P.lods('coral_table', ob, (None, 3200, 700), paint=grown(lambda p: np.clip((p[:, 2] - .98) / .22, 0, 1) * .8 + .2 * np.clip(np.hypot(p[:, 0], p[:, 1]) / 1.9, 0, 1)))
-
-
-def brain(P):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=7, radius=1)
-    ob = bpy.context.object
-    v = get_v(ob)
-    groove = np.abs(noise(v + .10 * np.stack([noise(v, 5, s) for s in (4, 5, 6)], 1), 5.2, 7))
-    ridge = smooth(.02, .20, groove)
-    r = 1.0 + .10 * fbm(v, 1.2, 3, 11) + .055 * ridge
-    v = v * r[:, None] * (1.05, 1.0, .82)
-    ob.data.attributes.new('metal', 'FLOAT', 'FACE')
-    set_v(ob, v + (0, 0, .28))
-    decimate(ob, 26000)
-    shade(ob, 0)
-    ob.name = 'coral_brain'
-    bake_ao(ob, .12, 40, 0.0)
-    P.lods('coral_brain', ob, (None, 5200, 900), paint=grown(lambda p: smooth(.99, 1.07, np.linalg.norm((p - (0, 0, .28)) / (1.05, 1.0, .82), axis=1) - .10 * fbm(unit((p - (0, 0, .28)) / (1.05, 1.0, .82)), 1.2, 3, 11))))
-
-
 def fan(P):
     """Gorgonian: a flat net grown by space colonisation."""
     rng = np.random.default_rng(2)
@@ -184,44 +98,6 @@ def fan(P):
         bpy.data.objects.remove(ob, do_unlink=True)
 
 
-def tube_sponge(P):
-    rng = np.random.default_rng(9)
-    g = Geo()
-    for k in range(9):
-        a, d = k * 2.4, .13 + .30 * np.sqrt(k / 9)
-        H, R = rng.uniform(.7, 1.7) * (1 - .3 * k / 9), rng.uniform(.13, .20)
-        lean = np.array([np.cos(a), np.sin(a)]) * rng.uniform(.12, .38)
-        t = np.linspace(0, 1, 14)
-        prof = [(R * (.62 + .45 * np.sin(x * 2.2) + .05 * np.sin(x * 17)), x * H) for x in t] + [(R * .99, H * 1.02), (R * .80, H * 1.0), (R * .66, H * .8), (R * .55, H * .45), (.004, H * .35)]
-        m = lathe(prof, 20, lambda r, z, A, k=k: r * (1 + .07 * np.sin(A * 5 + z * 4 + k) + .04 * np.sin(A * 11 + k)))
-        m.deform(lambda v, a=a, d=d, H=H: v + np.stack([np.cos(a) * d + lean[0] * (v[:, 2] / H) ** 1.6 * H, np.sin(a) * d + lean[1] * (v[:, 2] / H) ** 1.6 * H, 0 * v[:, 2] - .05], 1))
-        g.merge(m)
-    ob = to_obj(g, 'coral_tube', smooth_angle=0)
-    displace(ob, lambda v, n: .022 * noise(v, 5, 3) + .010 * noise(v, 14, 4))
-    bake_ao(ob, .7, 40)
-    P.lods('coral_tube', ob, (None, 2000, 500), paint=grown(None, .05, low=0, high=1.6))
-
-
-def fingers(P):
-    """Knobby pillar coral."""
-    rng = np.random.default_rng(6)
-    paths = []
-    for k in range(26):
-        a, d = k * 2.4, .85 * np.sqrt(k / 26)
-        H = rng.uniform(.6, 1.25) * (1 - .45 * d)
-        t = np.linspace(0, 1, 12)
-        L = np.array([np.cos(a), np.sin(a)]) * .32 * d
-        q = np.stack([np.cos(a) * d + L[0] * t, np.sin(a) * d + L[1] * t, -.1 + H * t], 1)
-        paths.append((q, rng.uniform(.095, .14) * (1 + .22 * np.sin(t * 7 + k)) * np.sqrt(np.clip(1.06 - t ** 5, .02, 1))))
-    ob = to_obj(tubes(paths, 10), 'coral_finger', smooth_angle=0)
-    remesh(ob, .034, 2)
-    displace(ob, lambda v, n: .028 * noise(v, 4.5, 2) + .008 * noise(v, 16, 6))
-    decimate(ob, 9000)
-    shade(ob, 0)
-    bake_ao(ob, .7, 40)
-    P.lods('coral_finger', ob, (None, 2600, 600), paint=grown(None, .0, low=.05, high=1.15))
-
-
 def lettuce(P):
     """Foliose plate coral: overlapping whorls."""
     rng = np.random.default_rng(14)
@@ -248,76 +124,79 @@ def lettuce(P):
 
 
 # ---------------------------------------------------------------- soft life
-def anemone(P):
-    for lod, (count, seg, n) in enumerate(((150, 5, 9), (90, 3, 5), (44, 3, 3))):
-        rng = np.random.default_rng(4)
-        paths, order = [], []
-        for k in range(count):
-            f = np.sqrt((k + .5) / count)
-            a = k * 2.39996
-            q = np.array([np.cos(a) * f * .34, np.sin(a) * f * .34, .34 - .07 * f * f])
-            d = unit([np.cos(a) * f * .95, np.sin(a) * f * .95, .95 - .45 * f])
-            L = rng.uniform(.36, .56) * (1 if lod < 2 else 1.1)
-            t = np.linspace(0, 1, n)
-            sd = unit(rng.normal(size=3))
-            p = q + d * (L * t)[:, None] + sd * (.09 * np.sin(t * 2.6))[:, None] + np.array([0, 0, .10]) * (t ** 2)[:, None]
-            paths.append((p, (.026 if lod < 2 else .038) * (1 - .55 * t + .28 * np.exp(-((t - .95) / .10) ** 2))))
-        g = tubes(paths, seg)
-        g.merge(lathe([(.36, -.05), (.30, .06), (.33, .22), (.38, .32), (.30, .345), (.01, .33)], 20 if lod == 0 else 9))
-        ob = to_obj(g, 'anemone', weld=0, smooth_angle=0)
-        bake_ao(ob, .22, 24)
-        reach = lambda p: np.clip((np.linalg.norm(p - (0, 0, .30), axis=1) - .30) / .55, 0, 1) * (p[:, 2] > .24)
-        print('  anemone', P.put(f'anemone_L{lod}', ob, grown(reach, lambda p, t: t, glow=lambda p, t: .5 * smooth(.82, 1, t))))
-        bpy.data.objects.remove(ob, do_unlink=True)
-
-
 def kelp(P):
-    """Giant kelp, 18 m: stipe with paired blades and gas bladders. Sway weight grows with height."""
-    H = 18.0
-    for name, seed in (('kelp', 3), ('kelp_b', 11)):
-        for lod, (nst, blades, nu, nv, seg) in enumerate(((40, 62, 12, 5, 6), (18, 40, 6, 3, 3), (8, 22, 4, 2, 3))):
+    """Giant kelp, 18 m: three stipes from one holdfast, every blade carried by a gas float and combed out by the same current (+X). Sway weight grows with height."""
+    for name, seed, H in (('kelp', 3, 18.0), ('kelp_b', 11, 13.0)):
+        for lod, (nst, blades, nu, nv, seg) in enumerate(((44, (40, 28, 18), 22, 5, 6), (18, (26, 17, 10), 8, 3, 3), (8, (14, 8, 4), 4, 2, 3))):
             rng = np.random.default_rng(seed)
             g = Geo()
-            h = H * (1 if seed == 3 else .72)
-            cx = lambda z: np.stack([.45 * np.sin(z * .32 + seed) + .15 * np.sin(z * .9), .40 * np.cos(z * .27 + seed) + .12 * np.sin(z * .7 + 1), z], -1) - np.stack([.45 * np.sin(seed + 0 * z), .40 * np.cos(seed + 0 * z) + .12 * np.sin(1.0), 0 * z], -1) * (z[..., None] < 1e9)
-            t = np.linspace(0, 1, nst)
-            g.merge(tubes([(cx(t * h), .045 * (1 - .55 * t))], seg))
+            stipes = []
+            for j, (k0, hh) in enumerate(((0, 1.0), (2.2, .80), (4.3, .55))):
+                h = H * hh
+                ph = rng.random(3) * TAU
+                am = rng.uniform(.25, .55)
+                def cx(z, h=h, ph=ph, am=am, k0=k0):
+                    u = np.asarray(z) / h
+                    gr = smooth(0, .25, u)
+                    return np.stack([.08 * np.cos(k0) + 2.1 * (h / 18) * u ** 1.7 + gr * am * np.sin(z * .36 + ph[0]) + gr * .12 * np.sin(z * 1.1 + ph[1]),
+                                     .08 * np.sin(k0) + gr * (np.sin(k0) * .9 * u + am * np.cos(z * .31 + ph[2])), z * (1 - .05 * u)], -1)
+                stipes.append((cx, h))
+                t = np.linspace(0, 1, nst)
+                g.merge(tubes([(cx(t * h), .034 * (1 - .6 * t))], seg))
+                last = .02
+                for k in range(blades[j]):
+                    last += rng.exponential(.96 / blades[j]) * .85 + .15 * .96 / blades[j]
+                    f = last % 1 if last > 1 else last
+                    z = h * np.clip(f, .03, 1)
+                    a = k * 2.39996 + rng.normal(0, .7)
+                    L = (.75 + .75 * np.sin(np.clip(f, 0, 1) * np.pi)) * rng.uniform(.55, 1.5)
+                    W = .155 * rng.uniform(.75, 1.25) * (1 if lod < 2 else 1.5) * min(1, L + .1)
+                    o = cx(np.array(z))
+                    d0 = np.array([np.cos(a) * .9 + .25, np.sin(a) * .9, rng.uniform(.1, .9)])
+                    d1 = np.array([1.0, .35 * np.sin(a) + rng.normal(0, .18), rng.uniform(-1.1, .1)])
+                    u, v = np.linspace(0, 1, nu), np.linspace(-1, 1, nv)
+                    t = np.linspace(0, 1, 24)
+                    mixk = smooth(0, .8, t)[:, None]
+                    T = d0 * (1 - mixk) + d1 * mixk + np.stack([0 * t, .25 * np.sin(t * 5 + k), .30 * np.sin(t * 6.5 + k * 1.7)], 1) * t[:, None]
+                    T /= np.linalg.norm(T, axis=1)[:, None]
+                    line = np.concatenate([np.zeros((1, 3)), np.cumsum((T[1:] + T[:-1]) / 2 * (L / 23), 0)])
+                    roll, twist = rng.uniform(.3, 1.35) * rng.choice([-1, 1]), rng.uniform(-1.3, 1.3)
+                    U, Vv = np.meshgrid(u, v, indexing='ij')
+                    P0 = np.stack([np.interp(u, t, line[:, i]) for i in range(3)], 1)
+                    Tu = np.stack([np.interp(u, t, T[:, i]) for i in range(3)], 1)
+                    sd = np.cross([0, 0, 1.0], Tu)
+                    sd /= np.linalg.norm(sd, axis=1)[:, None]
+                    nn = np.cross(Tu, sd)
+                    ang = roll + twist * u
+                    S1 = sd * np.cos(ang)[:, None] + nn * np.sin(ang)[:, None]
+                    N1 = -sd * np.sin(ang)[:, None] + nn * np.cos(ang)[:, None]
+                    w = W * np.clip(np.sin(np.pi * np.clip(U ** .55 * .97 + .03, 0, 1)), 0, 1) ** .85
+                    p1, p2 = rng.random(2) * TAU
+                    wave = .034 * np.sin(U * L * 15 + p1 + Vv * .9) + .014 * np.sin(U * L * 27 + p2 - Vv * 1.4)
+                    ruff = (wave * np.abs(Vv) ** 1.5 + .028 * (1 - Vv ** 2)) * np.clip(w / W * 1.2, 0, 1) * (lod < 2)
+                    pp = o + P0[:, None] + S1[:, None] * (Vv * w)[..., None] + N1[:, None] * ruff[..., None]
+                    g.add(pp.reshape(-1, 3), grid_faces(nu, nv), uv=np.stack([U.ravel(), (Vv.ravel() + 1) / 2], 1)[grid_faces(nu, nv)])
+                    if lod == 0:
+                        b = lathe([(.002, 0), (.022, .02), (.040, .08), (.030, .15), (.008, .20)], 7, flip=False)
+                        M = np.eye(4)
+                        dz = unit(d0)
+                        M[:3, 2], M[:3, 0] = dz, sd[0]
+                        M[:3, 1] = np.cross(M[:3, 2], M[:3, 0])
+                        M[:3, 3] = o - dz * .02
+                        g.merge(b, M)
             if lod == 0:
-                for k in range(9):
-                    a = k * .7
-                    tt = np.linspace(0, 1, 6)
-                    g.merge(tubes([(np.stack([np.cos(a) * .34 * tt, np.sin(a) * .34 * tt, .22 * (1 - tt) ** 2 - .03], 1), .028 * (1 - .4 * tt))], 5))
-            for k in range(blades):
-                f = (k + .8) / blades
-                z = h * np.clip(.05 + .95 * f + rng.normal(0, .35 / blades), .03, 1)
-                a = k * 2.39996 + rng.normal(0, .5)
-                L = (1.0 + .7 * np.sin(f * np.pi)) * rng.choice([.45, .8, 1.0, 1.25, 1.5]) * rng.uniform(.85, 1.15)
-                lift, droop = rng.uniform(.05, 1.0), rng.uniform(.5, 2.1)      # some blades reach up, most hang
-                W = .13 * rng.uniform(.8, 1.2) * (1 if lod < 2 else 1.5)
-                o = cx(np.array(z))
-                d = np.array([np.cos(a), np.sin(a), lift])
-                sd = np.array([-np.sin(a), np.cos(a), 0])
-                u, v = np.linspace(0, 1, nu), np.linspace(-1, 1, nv)
-                U, Vv = np.meshgrid(u, v, indexing='ij')
-                w = W * np.sin(np.pi * np.clip(U * .93 + .07, 0, 1)) ** .7
-                ruff = .035 * np.sin(U * 26 + k) * np.abs(Vv) ** 2
-                pp = o + d * (U * L + .06)[..., None] * (1, 1, 1) + sd * (Vv * w)[..., None] + np.array([0, 0, 1.0]) * (-.42 * droop * U ** 2 * L + ruff + .05 * (1 - Vv ** 2))[..., None]
-                g.add(pp.reshape(-1, 3), grid_faces(nu, nv), uv=np.stack([U.ravel(), (Vv.ravel() + 1) / 2], 1)[grid_faces(nu, nv)])
-                if lod == 0:
-                    b = lathe([(.002, 0), (.028, .02), (.045, .07), (.030, .13), (.010, .16)], 6, flip=False)
-                    M = np.eye(4)
-                    dz = unit(d)
-                    M[:3, 2], M[:3, 0] = dz, unit(sd)
-                    M[:3, 1] = np.cross(M[:3, 2], M[:3, 0])
-                    M[:3, 3] = o - dz * .02
-                    g.merge(b, M)
+                for k in range(16):                  # holdfast
+                    a = k * 2.4
+                    tt = np.linspace(0, 1, 7)
+                    R = rng.uniform(.22, .42)
+                    g.merge(tubes([(np.stack([np.cos(a + .6 * tt) * (.05 + R * tt), np.sin(a + .6 * tt) * (.05 + R * tt), .26 * (1 - tt) ** 1.5 - .04], 1), .022 * (1 - .5 * tt))], 5))
             ob = to_obj(g, name, weld=0, smooth_angle=0)
             if lod < 2:
                 bake_ao(ob, .5, 16)
-            def paint(p, n, c, h=h):
-                t = np.clip(p[:, 2] / h, 0, 1)
-                o = np.hypot(*(p - cx(np.clip(p[:, 2], 0, h)))[:, :2].T)
-                return np.stack([c[:, 0], np.clip(o / 1.4, 0, 1), 0 * t, t], 1)
+            def paint(p, n, c, H=H, stipes=stipes):
+                near = np.min([np.hypot(*(p - cx(np.clip(p[:, 2], 0, h)))[:, :2].T) for cx, h in stipes], 0)
+                t = np.clip(p[:, 2] / H, 0, 1)
+                return np.stack([.35 + .65 * c[:, 0], np.clip(near / 1.2, 0, 1), 0 * t, t], 1)
             print('  ' + name, P.put(f'{name}_L{lod}', ob, paint))
             bpy.data.objects.remove(ob, do_unlink=True)
 
@@ -579,8 +458,8 @@ def crystals(P):
 
 
 GROUPS = dict(
-    coral=[staghorn, table, brain, fan, tube_sponge, fingers, lettuce],
-    flora=[anemone, kelp, seagrass, critters],
+    fan=[fan, lettuce],
+    flora=[kelp, seagrass, critters],
     rock=[rocks, arch_rock],
     crystal=[crystals, isle],
 )

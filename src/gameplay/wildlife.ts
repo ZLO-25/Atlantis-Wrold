@@ -4,7 +4,7 @@ import { MANTAS } from '../world/landmarks';
 import { ABYSS, terrainHeight } from '../world/terrain';
 import { type SpatialColliderGrid, computeMantaFlightDir, computeMantaWorldPos } from './physics';
 
-export type CreatureKind = 'shark' | 'manta' | 'whale' | 'turtle' | 'jelly';
+export type CreatureKind = 'shark' | 'manta' | 'whale' | 'turtle' | 'jelly' | 'nettle';
 
 export interface Creature {
   kind: CreatureKind;
@@ -72,8 +72,13 @@ interface Shark {
 
 const JELLIES: ReadonlyArray<readonly [number, number, number, number, number]> = [
   // x, y, z, scale, tint
-  [-86, -80, -236, 1.7, 1], [-66, -76, -252, 1.3, 0], [-96, -72, -256, 2.1, 0.6], [-74, -62, -230, 1.5, 0.2], [-60, -84, -238, 1.1, 1], [-104, -84, -240, 1.4, 0], [-82, -54, -248, 1.9, 0.8], [-90, -66, -226, 1.2, 0.4],
+  [-86, -80, -236, 1.7, 1], [-66, -76, -252, 1.3, 0], [-106, -66, -254, 2.1, 0.6], [-74, -62, -230, 1.5, 0.2], [-60, -84, -238, 1.1, 1], [-104, -84, -240, 1.4, 0], [-82, -54, -248, 1.9, 0.8], [-90, -66, -226, 1.2, 0.4],
   [-48, 20, 96, 1.6, 0], [-40, 26, 88, 1.2, 0.5], [-56, 24, 84, 2.0, 0.2], [88, 30, 20, 1.8, 0.7], [96, 36, 30, 1.3, 0], [80, 34, 8, 1.5, 1], [22, 30, -84, 1.7, 0.3], [12, 36, -94, 1.2, 0.8], [-20, 18, 142, 1.4, 0.1], [34, 24, 138, 1.8, 0.9],
+];
+
+/** Sea nettles drift in the sunlit water; the numbers mean the same as above. */
+const NETTLES: ReadonlyArray<readonly [number, number, number, number, number]> = [
+  [-52, 27, 92, 1.5, 0], [-44, 22, 104, 1.1, 0], [-60, 33, 98, 1.9, 0], [84, 33, 24, 1.6, 0], [92, 27, 12, 1.2, 0], [-26, 24, 136, 1.4, 0], [-14, 30, 148, 1.0, 0], [16, 26, -90, 1.7, 0],
 ];
 
 const mkCreature = (kind: CreatureKind, species: string, scale = 1, tint = 0): Creature => ({ kind, species, pos: [0, 0, 0], dir: [0, 0, 1], scale, phase: 0, amp: 1, turn: 0, roll: 0, tint });
@@ -85,6 +90,7 @@ export class Wildlife {
   private readonly whale: Creature;
   private readonly turtles: Creature[];
   private readonly jellies: Creature[];
+  private readonly nettles: Creature[];
   /** 0..1, how close a hunting shark is to striking. Drives the music. */
   danger = 0;
 
@@ -102,7 +108,8 @@ export class Wildlife {
     this.whale = mkCreature('whale', 'whale', 1.15);
     this.turtles = [mkCreature('turtle', 'turtle', 1.25), mkCreature('turtle', 'turtle', 1), mkCreature('turtle', 'turtle', 1.1)];
     this.jellies = JELLIES.map((j) => mkCreature('jelly', 'jelly', j[3], j[4]));
-    this.creatures.push(...this.mantas, this.whale, ...this.turtles, ...this.jellies);
+    this.nettles = NETTLES.map((j) => mkCreature('nettle', 'nettle', j[3]));
+    this.creatures.push(...this.mantas, this.whale, ...this.turtles, ...this.jellies, ...this.nettles);
     this.update(0, 0, null);
   }
 
@@ -228,7 +235,7 @@ export class Wildlife {
     });
     {
       const c = this.whale;
-      const at = (q: number): Vec3 => [Math.cos(q) * 104, 55 + Math.sin(q * 1.7) * 6, Math.sin(q) * 92];
+      const at = (q: number): Vec3 => [Math.cos(q) * 104, 59 + Math.sin(q * 1.7) * 6, Math.sin(q) * 92];
       const a = t * 0.026 + 1.15;
       const p = at(a);
       const q = at(a + 0.03);
@@ -248,13 +255,16 @@ export class Wildlife {
       c.dir = nrmz([q[0] - c.pos[0], q[1] - c.pos[1], q[2] - c.pos[2]]);
       c.phase = t * 1.5 + i;
     });
-    this.jellies.forEach((c, i) => {
-      const j = JELLIES[i];
-      const beat = t * 1.25 + i * 1.9;
+    const drift = (list: Creature[], at: typeof JELLIES, pace: number, lean: number): void => list.forEach((c, i) => {
+      const j = at[i];
+      const beat = t * pace + i * 1.9;
       c.phase = beat;
       c.pos = [j[0] + Math.sin(t * 0.07 + i) * 3.5, j[1] + Math.sin(t * 0.11 + i * 2) * 3 + 0.18 * Math.sin(beat - 0.8), j[2] + Math.cos(t * 0.06 + i) * 3.5];
-      c.dir = nrmz([Math.sin(i), 0, Math.cos(i)]);
+      c.dir = nrmz([Math.sin(i), lean * Math.sin(t * 0.13 + i * 1.3), Math.cos(i)]);
+      c.roll = lean * Math.cos(t * 0.1 + i);
     });
+    drift(this.jellies, JELLIES, 1.25, 0);
+    drift(this.nettles, NETTLES, 1.0, 0.5);
     return bite;
   }
 }

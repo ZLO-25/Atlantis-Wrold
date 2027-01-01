@@ -21,11 +21,11 @@ export interface SchoolDef {
   swirl?: number;
 }
 
-const SPECIES = ['fish_tang', 'fish_angel', 'fish_butterfly', 'fish_anthias', 'fish_jack', 'fish_sardine', 'fish_lantern', 'fish_grouper'];
-const LENGTH: Record<string, number> = { fish_tang: 0.3, fish_angel: 0.34, fish_butterfly: 0.2, fish_anthias: 0.13, fish_jack: 0.55, fish_sardine: 0.2, fish_lantern: 0.12, fish_grouper: 1.1 };
+const SPECIES = ['fish_tang', 'fish_angel', 'fish_butterfly', 'fish_anthias', 'fish_jack', 'fish_sardine', 'fish_lantern', 'fish_grouper', 'fish_clown', 'fish_idol'];
+const LENGTH: Record<string, number> = { fish_tang: 0.3, fish_angel: 0.34, fish_butterfly: 0.2, fish_anthias: 0.13, fish_jack: 0.55, fish_sardine: 0.2, fish_lantern: 0.12, fish_grouper: 1.1, fish_clown: 0.09, fish_idol: 0.2 };
 
 /** Shown larger than life, or the city's scale would swallow them. */
-const SIZE: Record<string, number> = { fish_tang: 1.9, fish_angel: 1.8, fish_butterfly: 2, fish_anthias: 2.2, fish_jack: 1.7, fish_sardine: 2.1, fish_lantern: 2.6, fish_grouper: 1.4 };
+const SIZE: Record<string, number> = { fish_tang: 1.9, fish_angel: 1.8, fish_butterfly: 2, fish_anthias: 2.2, fish_jack: 1.7, fish_sardine: 2.1, fish_lantern: 2.6, fish_grouper: 1.4, fish_clown: 2.2, fish_idol: 2 };
 
 interface FishSet {
   sp: number;
@@ -135,11 +135,12 @@ export class FishSchools {
     let b = set.slot[k * 3 + 1];
     let c = set.slot[k * 3 + 2];
     if (s.swirl) {
-      const rr = Math.hypot(a, c) * 0.75 + 0.25;
+      const rr = Math.hypot(a, c) * 0.94 + 0.06;
       const q = Math.atan2(c, a) + (t * 0.55) / (0.35 + rr);
       a = Math.cos(q) * rr;
       c = Math.sin(q) * rr;
-      b += 0.12 * Math.sin(t * 0.5 + rr * 5);
+      b += 0.12 * Math.sin(t * 0.5 + rr * 5) + 0.20 * rr * Math.sin(q * 2 + t * 0.35 + b * 2);
+      if (k % 9 === 0) b = b * 1.25 - 0.18 * rr;        // stragglers fray the lower edge of the ball
     } else {
       a += 0.10 * Math.sin(t * 0.35 + k * 1.7);
       b += 0.16 * Math.sin(t * 0.5 + a * 4 + c * 2);
@@ -286,8 +287,9 @@ export class FishSchools {
 const TMP: V3 = [0, 0, 0];
 
 /* ------------------------------------------------------------------ single animals */
-export type AnimalKind = 'shark' | 'manta' | 'whale' | 'turtle' | 'jelly';
-const KIND: Record<AnimalKind, number> = { shark: 0, manta: 1, whale: 2, turtle: 3, jelly: 4 };
+export type AnimalKind = 'shark' | 'manta' | 'whale' | 'turtle' | 'jelly' | 'nettle';
+/** Shader variant; both jellyfish share one. */
+const KIND: Record<AnimalKind, number> = { shark: 0, manta: 1, whale: 2, turtle: 3, jelly: 4, nettle: 4 };
 
 const F = new THREE.Vector3();
 const R = new THREE.Vector3();
@@ -303,6 +305,7 @@ export class Animal {
   turn = 0;
   roll = 0;
   visible = true;
+  private seen = false;
   readonly material: THREE.RawShaderMaterial;
   private readonly meshes: THREE.Mesh[];
   private readonly radius: number;
@@ -311,12 +314,12 @@ export class Animal {
     const model = lib.models.get(kind);
     if (!model) throw new Error(`missing model ${kind}`);
     this.material = kit.animal(KIND[kind]);
-    this.material.uniforms.uSpecies.value = tint;
+    this.material.uniforms.uSpecies.value = kind === 'nettle' ? 2 : tint;
     this.radius = model.radius;
     this.meshes = model.geo.map((g) => {
       const m = new THREE.Mesh(g, this.material);
       m.frustumCulled = false;
-      m.renderOrder = kind === 'jelly' ? 20 : 1;
+      m.renderOrder = KIND[kind] === 4 ? 20 : 1;
       m.visible = false;
       scene.add(m);
       return m;
@@ -330,7 +333,7 @@ export class Animal {
     let on = this.visible && d - r < far;
     if (on) for (const p of planes) if (p.distanceToPoint(this.pos) < -r) { on = false; break; }
     for (const m of this.meshes) m.visible = false;
-    if (!on) return false;
+    if (!on) return (this.seen = false);
     F.copy(this.dir).normalize();
     R.crossVectors(UP, F).normalize();
     U.crossVectors(F, R);
@@ -341,9 +344,19 @@ export class Animal {
       R.multiplyScalar(c).addScaledVector(U, s);
       U.multiplyScalar(c).addScaledVector(x, -s);
     }
-    const M = this.material.uniforms.uModel.value as THREE.Matrix4;
+    const u = this.material.uniforms;
+    const M = u.uModel.value as THREE.Matrix4;
+    if (this.seen) {
+      (u.uModelWas.value as THREE.Matrix4).copy(M);
+      u.uAnimWas.value.copy(u.uAnim.value);
+    }
     M.makeBasis(R, U, F).scale(SC.setScalar(this.scale)).setPosition(this.pos);
-    this.material.uniforms.uAnim.value.set(this.phase, this.amp, this.turn, 0);
+    u.uAnim.value.set(this.phase, this.amp, this.turn, 0);
+    if (!this.seen) {
+      (u.uModelWas.value as THREE.Matrix4).copy(M);
+      u.uAnimWas.value.copy(u.uAnim.value);
+    }
+    this.seen = true;
     this.material.uniformsNeedUpdate = true;
     const size = (r / Math.max(1, d - r * 0.5)) * focal;
     this.meshes[size > 0.22 ? 0 : size > 0.05 ? 1 : 2].visible = true;

@@ -8,7 +8,7 @@ export type GameMode = 'relax' | 'expedition';
 export const SAVE_KEY = 'atlantis_expedition_v1';
 
 export const RELIC_GOALS = [8, 16, 24, 30] as const;
-export const SPECIES_IDS = ['tang', 'angel', 'butterfly', 'anthias', 'jack', 'sardine', 'grouper', 'lantern', 'turtle', 'manta', 'jelly', 'reef_shark', 'giant_shark', 'whale'] as const;
+export const SPECIES_IDS = ['tang', 'angel', 'butterfly', 'anthias', 'jack', 'sardine', 'grouper', 'lantern', 'turtle', 'manta', 'jelly', 'reef_shark', 'giant_shark', 'whale', 'clown', 'idol', 'nettle'] as const;
 export type SpeciesId = (typeof SPECIES_IDS)[number];
 
 export const AIR_SECONDS = 170;

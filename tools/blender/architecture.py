@@ -240,7 +240,6 @@ def arch_geo(ri, pier, depth, spring, seed, glow=1.0):
     ch = (top - zc) / rows
     for r in range(rows):
         z0, z1 = zc + r * ch, zc + (r + 1) * ch
-        inner = np.sqrt(max(0, (rv + .04) ** 2 - (z0 - zc) ** 2)) if z0 - zc < rv else 0
         inner_top = np.sqrt(max(0, (rv + .04) ** 2 - (z1 - zc) ** 2)) if z1 - zc < rv else 0
         for sx in (-1, 1):
             x0 = max(inner_top, 0)
@@ -250,16 +249,12 @@ def arch_geo(ri, pier, depth, spring, seed, glow=1.0):
             e = np.linspace(x0, ro, m + 1)
             for a, b in zip(e[:-1], e[1:]):
                 bl = block((b - a - .03, depth * .90 * rng.uniform(.97, 1), ch - .03), .8, int(rng.integers(1e6)), .04, .16)
-                # shear the inner block so it follows the ring
-                if a == x0 and inner > inner_top:
-                    def shear(v, a=a, b=b, w=inner - inner_top):
-                        t = np.clip(.5 - v[:, 0] / (b - a), 0, 1) * np.clip(.5 - v[:, 2] / ch, 0, 1)
-                        v = v.copy()
-                        v[:, 0] += t * min(w, (b - a) * .96)
-                        return v
-                    bl.deform(shear)
-                    if sx < 0:
-                        pass
+                # whatever would hang below the ring is pushed up into it
+                def clear(v, cx=(a + b) / 2, cz=(z0 + z1) / 2 - zc, lim=rv - .06 * pier):
+                    x, z = v[:, 0] + cx, v[:, 2] + cz
+                    k = np.maximum(1, lim / np.maximum(np.hypot(x, z), 1e-3))
+                    return np.stack([x * k - cx, v[:, 1], z * k - cz], 1)
+                bl.deform(clear)
                 M = xform((sx * (a + b) / 2, 0, (z0 + z1) / 2), (0, 0, 0 if sx > 0 else np.pi))
                 g.merge(bl, M)
     e = entab_geo(2 * ro + .6, depth * .96, seed + 60, 1, s=max(1.0, pier * .30))
