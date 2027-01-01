@@ -647,16 +647,17 @@ export function buildLayout(): Layout {
     const k = what === 'rubble' ? 0.9 + 0.9 * rr(i, 192) : what === 'starfish' || what === 'urchin' ? 0.9 : ((0.16 + 0.30 * rr(i, 192) ** 2) / h.r) * s;
     add(what, x, y - (h ? h.sink * k : 0.01), z, rr(i, 193) * 6, k, { hue: h ? h.hues[Math.floor(rr(i, 194) * h.hues.length)] : what === 'starfish' ? 4 : what === 'urchin' ? 2 : 11, glow: 0.3 });
   };
-  for (let c = 0; c < 46; c++) {
+  for (let c = 0; c < 120; c++) {
     const a = rr(c, 195) * TAU;
-    const r = 29 + 30 * Math.sqrt(rr(c, 196));
-    for (let j = 0; j < 7; j++) {
-      const q = 2.6 * Math.sqrt((j + 0.3) / 7);
+    const r = 29 + 32 * Math.sqrt(rr(c, 196));
+    const big = rr(c, 199) < 0.3 ? 2.1 : 1;
+    for (let j = 0; j < 8; j++) {
+      const q = 2.9 * Math.sqrt((j + 0.3) / 8);
       const x = Math.cos(a) * r + Math.cos(j * 2.4 + c) * q;
       const z = Math.sin(a) * r + Math.sin(j * 2.4 + c) * q;
       const d = Math.hypot(x, z);
-      if (d < 27.8 || Math.min(Math.abs(x), Math.abs(z)) < 3.2 || items.some((t) => (t.asset === 'keeper' || t.asset === 'steed' || t.asset === 'lamp') && Math.hypot(t.x - x, t.z - z) < (t.asset === 'lamp' ? 1 : 4.6))) continue;
-      litter(x, d < 47.6 ? 0.5 : terrainHeight(x, z), z, c * 50 + j, 1);
+      if (d < 27.8 || Math.min(Math.abs(x), Math.abs(z)) < 2.3 || items.some((t) => (t.asset === 'keeper' || t.asset === 'steed' || t.asset === 'lamp') && Math.hypot(t.x - x, t.z - z) < (t.asset === 'lamp' ? 1 : 4.6))) continue;
+      litter(x, d < 47.6 ? 0.5 : terrainHeight(x, z), z, c * 50 + j, j < 3 ? big : 1);
     }
   }
   for (const it of items.slice()) {

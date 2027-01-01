@@ -622,7 +622,7 @@ def road(P):
         for s in (-1, 1):
             g.merge(block((2.07, .55, .75), .8, int(rng.integers(1e6)), .03, .16), xform((-3.15 + 2.1 * i, s * 4.9, -.12)))
     v = np.array([[-4.2, -.8, -.10], [4.2, -.8, -.10], [4.2, .8, -.10], [-4.2, .8, -.10]])
-    g.add(v, [[0, 1, 2, 3]], relief=2, glow=1.0, uv=[[[0, 0], [.65, 0], [.65, 1], [0, 1]]])
+    g.add(v, [[0, 1, 2, 3]], relief=2, glow=1.0, uv=[[[0, 0], [8 / 13, 0], [8 / 13, 1], [0, 1]]])
     finish(P, 'road', g, (2400, 520, 90), ao=2.0, weather=.012, ground=-.55)
 
 
@@ -658,8 +658,8 @@ def props(P):
             w = 1.2 * (1 - .13 * (z0 - 1.2) / 5.2) * .88
             for sg in (-1, 1):
                 q = np.array([[-w, sg * .435, z0], [w, sg * .435, z0], [w * .985, sg * .435, z0 + .62], [-w * .985, sg * .435, z0 + .62]])
-                u0 = i * .19
-                uv = [[[u0, 0], [u0 + .42, 0], [u0 + .42, 1], [u0, 1]]]
+                u0 = (i * 3 % 8) / 13                          # the strip holds thirteen signs: start and stop between two of them
+                uv = [[[u0, 0], [u0 + 5 / 13, 0], [u0 + 5 / 13, 1], [u0, 1]]]
                 fc = [[0, 1, 2, 3]] if sg < 0 else [[1, 0, 3, 2]]
                 g.add(q, fc, relief=2, glow=1.0, uv=uv)
         return g

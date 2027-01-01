@@ -106,16 +106,17 @@ def bommies(P):
 
 
 # ---------------------------------------------------------------- colonies
-def stalks(paths, seg):
+def stalks(paths, seg, dome=False):
     """Round-tipped tubes. Each path: points, radii, gradient at root and tip, sway at root and tip."""
     g = Geo()
     a = np.arange(seg) / seg * TAU
     for P, rad, g0, g1, w0, w1 in paths:
         T = np.gradient(P, axis=0)
         T = unit(T)
-        P = np.concatenate([P, P[-1:] + T[-1:] * rad[-1] * .75])
-        rad = np.concatenate([rad, rad[-1:] * .42])
-        T = np.concatenate([T, T[-1:]])
+        up_, out = ((.45, .80, 1.0), (.88, .55, .04)) if dome else ((.75,), (.42,))
+        P = np.concatenate([P, P[-1:] + T[-1:] * rad[-1] * np.array(up_)[:, None]])
+        rad = np.concatenate([rad, rad[-1] * np.array(out)])
+        T = np.concatenate([T, np.repeat(T[-1:], len(out), 0)])
         up = np.where(np.abs(T[:, 2:3]) > .9, np.array([[0, 1.0, 0]]), np.array([[0, 0, 1.0]]))
         B = unit(np.cross(T, up))
         N = np.cross(B, T)
@@ -314,13 +315,20 @@ def pillars(P):
         H, R = rng.uniform(.5, 1.35) * (1 - .3 * k / 10), rng.uniform(.085, .14)
         lean = np.array([np.cos(a), np.sin(a)]) * rng.uniform(.10, .36)
         t = np.linspace(0, 1, 16)
-        prof = [(R * (.66 + .42 * np.sin(x * 2.1) + .05 * np.sin(x * 19 + k)), x * H) for x in t] + [(R * 1.0, H * 1.015), (R * .86, H * 1.02), (R * .68, H * .96), (R * .58, H * .6), (.004, H * .5)]
-        m = lathe(prof, 20, lambda r, z, A, k=k: r * (1 + .025 * np.sin(A * 3 + z * 5 + k) + .02 * np.sin(A * 9 + k)))
-        m.deform(lambda v, a=a, d=d, H=H, lean=lean: v + np.stack([np.cos(a) * d + lean[0] * (v[:, 2] / H) ** 1.6 * H, np.sin(a) * d + lean[1] * (v[:, 2] / H) ** 1.6 * H, 0 * v[:, 2] - .05], 1))
+        prof = [(R * (.66 + .40 * np.sin(x * 2.1) + .06 * np.sin(x * 19 + k) + .16 * smooth(.86, 1, x)), x * H) for x in t] + [(R * 1.16, H * 1.012), (R * 1.06, H * 1.03), (R * .92, H * 1.015), (R * .80, H * .95), (R * .70, H * .7), (R * .5, H * .45), (.004, H * .40)]
+        m = lathe(prof, 26, lambda r, z, A, k=k: r * (1 + .025 * np.sin(A * 3 + z * 5 + k) + .02 * np.sin(A * 9 + k)))
+
+        def bendy(v, a=a, d=d, H=H, lean=lean):       # rings stay square to the tube as it leans, so the mouth is always round
+            q = np.clip(v[:, 2] / H, 0, 1.1)
+            c = np.stack([np.cos(a) * d + lean[0] * q ** 1.6 * H, np.sin(a) * d + lean[1] * q ** 1.6 * H, v[:, 2] - .05], 1)
+            T = unit(np.stack([lean[0] * 1.6 * q ** .6, lean[1] * 1.6 * q ** .6, np.ones(len(v))], 1))
+            U = unit(np.array([[1.0, 0, 0]]) - T * T[:, :1])
+            return c + U * v[:, :1] + np.cross(T, U) * v[:, 1:2]
+        m.deform(bendy)
         g.merge(m)
     ob = to_obj(g, 'coral_tube', smooth_angle=0)
     displace(ob, lambda v, n: .012 * noise(v, 5, 3) + .014 * noise(v, 18, 4))
-    finish(P, 'coral_tube', ob, .55, (2600, 600), grown(None, .05, low=0, high=1.3))
+    finish(P, 'coral_tube', ob, .55, (4400, 1000), grown(None, .05, low=0, high=1.3))
 
 
 def barnacles(P):
@@ -346,27 +354,31 @@ def barnacles(P):
 
 
 def fronds(P):
-    """Leafy brown algae: curled fans in a loose tuft."""
-    for lod, (count, nu, nv) in enumerate(((34, 6, 7), (22, 4, 4), (11, 3, 3))):
+    """A tuft of brown algae: many narrow, ruffled blades that fork toward the tip."""
+    for lod, (count, nu, nv) in enumerate(((104, 7, 3), (52, 4, 2), (44, 3, 2))):
         rng = np.random.default_rng(61)
         g = Geo()
         for k in range(count):
-            a, d = k * 2.4, .17 * np.sqrt(k / count)
-            H = rng.uniform(.10, .22)
-            f = rng.random() * TAU
-            u, v = np.linspace(0, 1, nu), np.linspace(-1, 1, nv)
-            U, V = np.meshgrid(u, v, indexing='ij')
-            open_ = .55 * V * (.25 + .75 * U)
-            R = H * U * (1 - .42 * np.abs(V) ** 2.5 * U)
-            x = np.sin(open_ * 1.5) * R
-            z = np.cos(open_ * 1.5) * R
-            y = .5 * H * (U ** 2) * (.5 + .4 * V * V) + .10 * H * np.sin(V * 5 + k) * U
+            a, d = k * 2.39996, .13 * np.sqrt((k + .5) / count)
+            L = rng.uniform(.10, .23) * (1.1 - 1.8 * d)
+            lean, twist, ph = rng.uniform(.25, .95) + 2.6 * d, rng.normal(0, .7), rng.random() * TAU
+            U, V = np.meshgrid(np.linspace(0, 1, nu), np.linspace(-1, 1, nv), indexing='ij')
+            wide = L * (.022 + .100 * np.sin(np.pi * np.clip(U * .80 + .05, 0, 1)) ** .8) * (1 + .25 * np.sin(U * 15 + ph)) * (1.5 if lod == 2 else 1.35 if lod else 1)
+            th = lean * U ** 1.15                                       # bends over as it grows
+            x = V * wide
+            fork = .20 * L * (1 - np.abs(V)) * np.clip(U * 3 - 2, 0, 1)  # notch at the tip
+            y = L * U * np.sin(th) - fork * np.sin(th)
+            z = L * U * np.cos(th) - fork * np.cos(th)
+            z = z + .10 * L * np.sin(U * 9 + V * 2.2 + ph) * np.abs(V) * (lod < 2)
+            t = twist * U
+            x, y = x * np.cos(t) - .3 * y * np.sin(t), y + x * np.sin(t)
+            f = a - np.pi / 2 + rng.normal(0, .5)
             q = np.stack([x, y, z], -1).reshape(-1, 3) @ np.array([[np.cos(f), np.sin(f), 0], [-np.sin(f), np.cos(f), 0], [0, 0, 1]]) + (np.cos(a) * d, np.sin(a) * d, -.01)
             fc = grid_faces(nu, nv)
             g.add(q, fc, uv=np.stack([U.ravel(), U.ravel() * .8], 1)[fc])
-        ob = to_obj(g, 'fronds', weld=0, smooth_angle=0)
+        ob = to_obj(g, 'fronds', weld=0, smooth_angle=180)
         if lod < 2:
-            bake_ao(ob, .12, 24)
+            bake_ao(ob, .10, 24)
         print('  fronds', P.put(f'fronds_L{lod}', ob, byuv()))
         bpy.data.objects.remove(ob, do_unlink=True)
 
@@ -457,7 +469,7 @@ def shell(P):
 
 def host(P):
     """Heteractis magnifica, the clownfish's home: a metre of bulb-tipped fingers on a folded disc."""
-    for lod, (count, seg, n) in enumerate(((520, 6, 8), (260, 4, 5), (120, 3, 3))):
+    for lod, (count, seg, n) in enumerate(((520, 8, 8), (260, 5, 5), (120, 3, 3))):
         rng = np.random.default_rng(4)
         paths = []
         for k in range(count):
@@ -472,7 +484,7 @@ def host(P):
             p = q + d * (L * t)[:, None] + sd * (rng.uniform(.02, .075) * np.sin(t * 2.8))[:, None] + s2 * (rng.uniform(0, .07) * t ** 2.5)[:, None] + np.array([.03, .015, 0]) * (t ** 2)[:, None]
             r = (.0135 if lod == 0 else .018 if lod == 1 else .026) * (1.12 - .50 * t + .28 * np.exp(-((t - .96) / .07) ** 2))
             paths.append((p, r, .10, 1, 0, 1))
-        g = stalks(paths, seg)
+        g = stalks(paths, seg, lod < 2)
         m = lathe([(.34, -.15), (.29, .0), (.31, .10), (.38, .17), (.42, .195), (.41, .225), (.28, .27), (.01, .29)], 48 if lod == 0 else 14, lambda r, z, A: r * (1 + .10 * np.sin(A * 3 + 1) * smooth(.05, .25, z)))
         m.uv = [[[.02, 0]] * len(f) for f in m.f]
         g.merge(m)

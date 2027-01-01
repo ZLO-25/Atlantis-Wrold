@@ -50,7 +50,7 @@ Phones get a stick on the left, look on the right, and buttons for the rest.
         │
         ▼
  Blender 5.3 (Python)          Web Worker                 Three.js r188 (WebGL 2)
- models, textures    ──.glb──► places ~36,000 objects ──► draws the scene ──► browser
+ models, textures    ──.glb──► places ~36,700 objects ──► draws the scene ──► browser
  tools/blender                 bakes ground and glow      src/render
                                      │                        ▲
                                      ▼                        │ positions, light, state
